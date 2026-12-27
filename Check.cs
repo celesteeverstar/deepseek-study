@@ -155,6 +155,9 @@ partial class Study{
         }
         var real=data;var disk=File.ReadAllBytes(Store.FilePath);var names=Store.Names().ToArray();
         int requests=Check.requests.Count;
+        root.UpdateLayout();
+        OK(Find<TextBlock>(root).Any(t=>t.Text=="https://github.com/celesteeverstar/deepseek-study") &&
+           Find<TextBlock>(root).Any(t=>t.Text.Contains("3123074100@qq.com")), "Version panel has repository and feedback address");
         for(int i=0;i<5;i++)Tap("版本 1.0.0");
         OK(Lab.Current==null&&data==real,"Five presses stay in settings");
         Tap("版本 1.0.0");Check.Picture(root,"warning",1098,770);
@@ -344,13 +347,22 @@ partial class Study{
         serviceUrl=serviceModel=null;
         today=()=>new DateTime(2026,12,26);
         Page(0,"login");Expect(page==10,"Login required");
+        Expect(Find<TextBlock>(root).Any(t=>t.Text.Contains("创建档案")),"Onboarding starts with a local profile");
         Find<TextBox>(root).First().Text="晴晴";Click("创建并登入");
         Page(0,"welcome");Expect(data.BaseGrade==0&&page==9&&choice==0,"Unselected grade starts setup");
+        byte[] beforeProbe=File.ReadAllBytes(Store.FilePath);
+        Store.ProbeStorage(Store.FilePath);
+        Expect(File.ReadAllBytes(Store.FilePath).SequenceEqual(beforeProbe)&&!Directory.GetFiles(Store.Root,"probe-*.tmp").Any(),"Storage diagnostic leaves data untouched");
+        string badProbe=System.IO.Path.Combine(Store.Root,"invalid-storage.bin");
+        File.WriteAllText(badProbe,"not a profile");bool probeRejected=false;
+        try{Store.ProbeStorage(badProbe);}catch(System.Security.Cryptography.CryptographicException){probeRejected=true;}
+        Expect(probeRejected&&File.ReadAllText(badProbe)=="not a profile","Bad diagnostic data rejected without replacement");
         Click("高中一年级");Click("下一步");Check.Picture(root,"confirm");Click("重新选择");
         Click("小学五年级");Click("下一步");Click("确认年级");Check.Picture(root,"initial");
         Expect(data.BaseGrade==5&&data.BaseYear==2026&&Learning.GradeAt(data,new DateTime(2027,8,31))==5&&Learning.GradeAt(data,new DateTime(2027,9,1))==6&&Learning.GradeAt(data,new DateTime(2031,9,1))==10&&Learning.GradeAt(data,new DateTime(2035,9,1))==12,"Grade progression");
         Click("设置密钥");Expect(page==5,"Connection gate");
         Page(5,"settings");
+        Expect(Find<TextBlock>(root).Any(t=>t.Text=="环境诊断与修复"),"Settings diagnostic action available before API setup");
         await CheckLab();
         Check.CapturePrompts();
         Expect(!Find<TextBox>(body).Any()&&Find<PasswordBox>(body).Count()==1,"Only key and detection");
@@ -362,6 +374,8 @@ partial class Study{
         Click("检测连接");await Wait();
         Check.Picture(root,"connected");
         Expect(data.Api()?.Model=="mock-tutor"&&reported=="mock-actual-1","Connected and resolved returned model");
+        var testResult=await CheckApiOnly(CancellationToken.None);
+        Expect(testResult.Contains("mock-actual-1")&&Check.requests.Last().Contains("Reply OK.")&&!Check.requests.Last().Contains(data.Owner),"Manual API test contains no learner context");
         var ids=await Ai.ListModels(endpoint+"/chat/completions","test-key",CancellationToken.None);
         Expect(ids.SequenceEqual(new[]{"mock-alt","mock-tutor"}),"Model picker reads key-specific model list");
         Expect(Ai.Local("http://127.0.0.1:11434/v1")&&!Ai.Local("https://api.deepseek.com"),"Local and cloud routes separate");
@@ -376,6 +390,7 @@ partial class Study{
         foreach(var q in paper.Items)q.Pick=0;
         ProcessPaper(true);await Wait();
         Expect(Store.Read().Diagnosed&&paper.Result!=null&&paper.Right()==12,"Initial assessment completed once");
+        Expect(Art.HasArt && Board!=null && !data.UsePortrait && WallpaperImage()==null,"Built-in board is the default for a new learner");
         Check.Picture(root,"diagnosed");Page(0,"home");
         data=Store.Read();Go(0);Expect(page==0&&data.Diagnosed&&data.Papers.Count==1,"No repeated onboarding after reload");
         if(Art.HasArt){Click("换插图");Check.Picture(root,"gallery",1098,780);ChooseImage(11);Check.Picture(root,"extra");Expect(Store.Read().HeroPose==11,"Picture choice persisted");ChooseImage(2);}
@@ -664,3 +679,4 @@ partial class Study{
         Expect(data.Diagnosed&&data.Memories.Single().Text=="我喜欢登山"&&Store.Read().Owner=="小禾"&&Directory.GetFiles(Store.Root,"study-before-login-*.dat").Length==1,"Legacy archive migrated with backup");
     }
 }
+

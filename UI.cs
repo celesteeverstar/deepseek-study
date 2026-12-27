@@ -416,6 +416,11 @@ partial class Study:Window {
     }
     void AddSettingsPanels(StackPanel panel){
         panel.Children.Insert(1,M(LibraryPanel(),0,14));
+        if(initial&&Lab.Current==null&&data.BaseGrade!=0){
+            panel.Children.Insert(0,WelcomeSteps(data.Api()==null?3:4));
+            var back=panel.Children.OfType<Button>().LastOrDefault();
+            if(back!=null&&data.Api()!=null){panel.Children.Remove(back);panel.Children.Insert(1,M(back,0,0,0,12));}
+        }
         if(data.DebugBook?.Active==true&&Lab.Current==null)
             panel.Children.Add(M(Card(Pair(T("此档案正在记录模型请求，仅本次运行有效。",14,warn,true),
                 ActionBtn("停止并清空",()=>{data.DebugBook=null;Draw();},false))),0,16));

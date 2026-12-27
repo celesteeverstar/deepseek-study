@@ -165,6 +165,7 @@ partial class Study {
         if(data.BaseGrade==0){Direction();return;}
         paper=data.Papers.FirstOrDefault(x=>x.Initial&&x.Grade==data.Grade);
         if(paper!=null){ShowPaper();return;}
+        p.Children.Add(WelcomeSteps(data.Api()==null?3:4));
         var beginBox=Col(Tag(Learning.Grades[data.Grade-1]),M(T("先看看哪些知识已经会了",23,ink,true),0,16,0,6),
             T((data.Grade>12?"覆盖四个专项":data.Grade<=2?"覆盖语文和数学":"覆盖语文、数学和英语")+"，由 AI 决定题量和题型。只测一次，不会的题可以标记「暂时不会」。",15,muted),
             M(T("答题进度会自动保存。提交后可以在「考试」里查看结果。",14,muted),0,9),

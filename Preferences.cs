@@ -172,7 +172,9 @@ partial class Study {
                 SaveDirection(choice,special?projectDraft:null);
             },true,10),10)),0,20));
         }
-        var panel=Col(Card(start,white,24));panel.MaxWidth=850;ShowList(panel);
+        var panel=Col(Card(start,white,24));
+        if(!changing&&initial)panel.Children.Insert(0,WelcomeSteps(2));
+        panel.MaxWidth=850;ShowList(panel);
     }
     BitmapImage cachedWall;
     static BitmapImage LoadWallpaper(string path){

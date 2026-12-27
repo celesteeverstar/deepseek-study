@@ -102,7 +102,7 @@ partial class Study {
         }
         if(empty&&!busy&&social){
             var intro=Col(T("今天过得怎么样？",23,ink,true),M(T("想聊聊最近的兴趣，或是今天遇到的难题？",15,muted),0,7),
-                M(T("请别发送真实姓名、住址和联系方式。",13,muted),0,15));
+            M(T("请勿发送真实姓名、住址和联系方式。",13,muted),0,15));
             intro.VerticalAlignment=V.Center;
             list.Children.Add(Card(Pair(intro,Pose(Alternate?11:5,160)),"EAF1FF",24));
         }else if(empty&&!busy){

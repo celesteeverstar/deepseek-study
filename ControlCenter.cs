@@ -58,7 +58,10 @@ partial class Study {
     }
     Border ExtraSettings(){
         var controls=Wrap(ActionBtn("模型与用量",UsagePanel,false),ActionBtn("外观与休息",DisplayPanel,false));
-        if(Lab.Current==null)controls.Children.Add(ActionBtn("备份与恢复",BackupPanel,false));
+        if(Lab.Current==null){
+            controls.Children.Add(ActionBtn("环境诊断与修复",DiagnosticsPanel,false));
+            controls.Children.Add(ActionBtn("备份与恢复",BackupPanel,false));
+        }
         return Card(Col(T("使用偏好与维护",17,ink,true),M(controls,0,12)));
     }
     void DisplayPanel(){

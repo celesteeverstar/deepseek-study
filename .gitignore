@@ -1,6 +1,10 @@
-/Art/
+/Art/*
 *.ico
+!/Whale.ico
 *.png
+!/Art/board.png
+!/Art/pose[1-9].png
+!/Art/pose1[0-3].png
 !/projects.png
 *.exe
 *.pdb

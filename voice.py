@@ -187,10 +187,24 @@ def assess(req):
                                         for (w, _), diff in zip(words, misses)]}
 
 
+def probe(req):
+    # Use only synthetic inputs. Never open the microphone or contact a service.
+    speak(req)
+    if req.get("remote"):
+        return {"result": "本地朗读正常。跟读使用云端，未上传录音。"}
+    if not (PRON / "cmudict.dict").stat().st_size or not json.loads((PRON / "vocab.json").read_text()):
+        raise ValueError("发音词典不完整。")
+    model = engine(req.get("detector") or PRON / "model.int8.onnx")
+    output = model.run(None, {"audio": np.zeros((1, 16000), np.float32)})[0]
+    if output.ndim != 3 or output.shape[-1] != 127:
+        raise ValueError("发音检测模型输出格式不兼容。")
+    return {"result": "朗读合成和发音检测均已通过。"}
+
+
 if __name__ == "__main__":
     try:
         args = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
-        result = {"speak": speak, "guide": guide, "assess": assess}[args["action"]](args)
+        result = {"speak": speak, "guide": guide, "assess": assess, "probe": probe}[args["action"]](args)
     except (FileNotFoundError, OSError):
         result = {"error":"本地语音文件不完整，请检查 Speech 目录和模型路径。"}
     except ValueError as err:

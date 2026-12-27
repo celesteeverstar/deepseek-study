@@ -31,7 +31,21 @@ partial class Study {
         },white,14,7,edge);
         badge.ToolTip="deepseek伴学 · 测试版";
         var identity=Row(Icon(3,blue,23),M(Col(T("deepseek伴学 · 测试版",16,ink,true),T("开发者  "+DeveloperName,13,muted)),12));
-        return Card(Pair(identity,Row(hint,M(badge,10))),light,15,14,null);
+        const string repository="https://github.com/celesteeverstar/deepseek-study";
+        const string feedback="3123074100@qq.com";
+        var link=Btn(T(repository,13,blue,true),()=>{
+            try{ System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(repository){UseShellExecute=true}); }
+            catch{ MessageBox.Show(this,"无法打开浏览器，请在地址栏输入 "+repository); }
+        },"Transparent",0,2);
+        link.ToolTip="在浏览器中打开项目主页";
+        var mail=Btn(T("反馈邮箱  "+feedback,13,blue),()=>{
+            try{ Clipboard.SetText(feedback);hint.Text="邮箱已复制"; }
+            catch{ MessageBox.Show(this,"复制失败，请手动记录 "+feedback); }
+        },"Transparent",0,2);
+        mail.ToolTip="点击复制反馈邮箱";
+        var contact=new WrapPanel();
+        contact.Children.Add(M(link,0,0,18));contact.Children.Add(mail);
+        return Card(Col(Pair(identity,Row(hint,M(badge,10))),M(contact,0,8)),light,15,14,null);
     }
     void WarnBeforeLab(Button badge){
         var shade=new Grid{Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(145,9,18,40))};

@@ -83,6 +83,7 @@ partial class Study {
     void Accounts(){
         bool claim=data.Owner==""&&(data.Api()!=null||data.BaseGrade!=0||data.Chats.Count>0||data.Papers.Count>0||data.Memories.Count>0||data.Talk!=null);
         var panel=Col();
+        if(data.Owner==""&&!claim)panel.Children.Add(WelcomeSteps(1));
         if(data.Owner!=""){
             panel.Children.Add(M(T("选择本地用户",19,ink,true),0,0,0,12));
             foreach(string name in Store.Names()){

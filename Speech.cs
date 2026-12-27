@@ -90,12 +90,12 @@ static class SpeechEngine {
         public Word[] words{get;set;}
     }
     static JavaScriptSerializer Json()=>new JavaScriptSerializer{MaxJsonLength=12582912};
-    public static async Task<Result> Local(VoiceConfig cfg,string text,byte[] samples,CancellationToken stop,bool guide=false,double speed=1){
+    public static async Task<Result> Local(VoiceConfig cfg,string text,byte[] samples,CancellationToken stop,bool guide=false,double speed=1,bool probe=false){
         string root=AppDomain.CurrentDomain.BaseDirectory;
         string py=FilePath.Combine(root,@"Speech\Runtime\python.exe");
-        if(!File.Exists(py)||!File.Exists(FilePath.Combine(root,"voice.py")))throw new InvalidOperationException("请先在程序目录运行 setup-speech.ps1 安装语音组件，并保留 voice.py。");
+        if(!File.Exists(py)||!File.Exists(FilePath.Combine(root,"voice.py")))throw new InvalidOperationException("请重新运行安装器，勾选「本地英语朗读与跟读评测」。免安装版请在程序目录运行 setup-speech.ps1 并保留 voice.py。");
         string model=samples==null?cfg.Tts:cfg.Detector;
-        var input=Json().Serialize(new{action=guide?"guide":samples==null?"speak":"assess",text,model,voice=cfg.Voice,speed,audio=samples==null?"":Convert.ToBase64String(samples)});
+        var input=Json().Serialize(new{action=probe?"probe":guide?"guide":samples==null?"speak":"assess",text,model,voice=cfg.Voice,speed,audio=samples==null?"":Convert.ToBase64String(samples),detector=probe?cfg.Detector:null,remote=cfg.Remote()});
         using(var p=new Process{StartInfo=new ProcessStartInfo(py,"-B -X utf8 voice.py"){
             WorkingDirectory=root,UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true,
             RedirectStandardError=true,CreateNoWindow=true,StandardOutputEncoding=Encoding.UTF8
