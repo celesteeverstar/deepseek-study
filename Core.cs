@@ -14,6 +14,7 @@ using System.Windows;
 
 [assembly:System.Reflection.AssemblyTitle("deepseek伴学")]
 [assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.0.0.2")]
 [assembly:System.Reflection.AssemblyInformationalVersion("1.0.0")]
 [assembly:System.Reflection.AssemblyCompany("天缘不死星")]
 [assembly:System.Reflection.AssemblyProduct("deepseek伴学")]

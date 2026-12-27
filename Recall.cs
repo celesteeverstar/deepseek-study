@@ -49,9 +49,13 @@ sealed class Recall:IDisposable {
                 }
                 if(wide)foreach(var t in lesson.Turns.Where(t=>t.role=="user"))Add(prefix+"提问 "+t.content);
             }
-            if(wide)foreach(var p in d.Papers.Where(x=>x.Result!=null)){
-                Add(p.Title()+" 成绩 "+p.Right()+"/"+p.Size+" "+p.Result.summary);
-                foreach(var q in p.Items.Where(x=>!x.Correct()))Add(q.subject+" 错题 "+q.topic+" "+q.q);
+            foreach(var p in d.Papers.Where(x=>x.Result!=null&&(wide||x.Grade==c.Grade))){
+                if(wide)Add(p.Title()+" 成绩 "+p.Right()+"/"+p.Size+" "+p.Result.summary);
+                foreach(var q in p.Items.Where(x=>x.Wrong()&&(wide||x.subject==c.Subject))){
+                    if(!d.NoMemory&&!string.IsNullOrWhiteSpace(q.Mistake))
+                        Add(q.subject+" 错题 "+Cut(q.topic,30)+" 错因（学生自述）"+Cut(q.Mistake,95)+" 原题 "+Cut(q.q,65));
+                    else if(wide)Add(q.subject+" 错题 "+q.topic+" "+q.q);
+                }
             }
         }finally{sqlite3_finalize(insert);}
         var commit=Prepare("COMMIT");try{Done(commit);}finally{sqlite3_finalize(commit);}
@@ -62,7 +66,7 @@ sealed class Recall:IDisposable {
         if(!d.NoMemory&&Regex.IsMatch(text,"性格|习惯|偏好|怎么讲"))keys.AddRange(new[]{"偏好","习惯","性格"});
         if(wide&&!d.NoMemory&&Regex.IsMatch(text,"国家|地区|日期|时间|哪天|几月|什么时候|备考|课程|考试"))keys.Add("学习背景");
         if(Regex.IsMatch(text,"上次|进度|计划|接着学|复习|学到哪"))keys.AddRange(new[]{"计划","进度"});
-        if(Regex.IsMatch(text,"错题|考试|得分|成绩"))keys.AddRange(new[]{"成绩","错题"});
+        if(Regex.IsMatch(text,"错题|错因|考试|得分|成绩"))keys.AddRange(new[]{"成绩","错题"});
         if(wide&&text.Length<=20)keys.Add(text);
         foreach(Match hit in Regex.Matches(Cut(text,150),@"[A-Za-z0-9]{2,}|[\u4e00-\u9fff]{2,}")){
             var word=hit.Value;

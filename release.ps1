@@ -13,6 +13,7 @@ foreach ($dir in $output,$source,$win) {
 }
 $common = @('README.md','GUIDE.md','LICENSE','ARTWORK.md','projects.png','voice.py','textbook.py','setup-speech.ps1')
 $files = $common + @(
+    'DeepseekStudy.csproj','global.json','.github/workflows/windows.yml','tests/test_voice.py',
     '.gitignore','app.manifest','build.ps1','release.ps1','installer.iss','speech-files.iss','ChineseSimplified.isl','Whale.ico',
     'Art.cs','Chat.cs','Check.cs','ControlCenter.cs','Core.cs','Developer.cs','Diagnostics.cs','English.cs',
     'Exams.cs','Lab.cs','Learning.cs','Local.cs','LocalLibrary.cs','Materials.cs','MathBoard.cs',
@@ -20,11 +21,19 @@ $files = $common + @(
     'Services.cs','Speech.cs','Transfer.cs','Tutor.cs','UI.cs'
 )
 foreach ($file in $files) {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $source
+    $destination = Join-Path $source $file
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $destination))
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $destination
 }
 $artDir = Join-Path $source 'Art'
 [void][IO.Directory]::CreateDirectory($artDir)
-$art = @('board.png') + @(1..13 | ForEach-Object { "pose$_.png" })
+$art = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Art') -Filter '*.png' -File | Sort-Object Name | ForEach-Object {
+    if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Artwork link not allowed: $_" }
+    $_.Name
+})
+foreach ($required in @('board.png') + @(1..13 | ForEach-Object { "pose$_.png" })) {
+    if ($art -cnotcontains $required) { throw "Missing artwork: $required" }
+}
 foreach ($name in $art) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Art\$name") -Destination $artDir
 }

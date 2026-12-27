@@ -1,11 +1,8 @@
-/Art/*
 *.ico
 !/Whale.ico
-*.png
-!/Art/board.png
-!/Art/pose[1-9].png
-!/Art/pose1[0-3].png
+/*.png
 !/projects.png
+/开发交接.md
 *.exe
 *.pdb
 *.dll

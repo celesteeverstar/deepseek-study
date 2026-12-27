@@ -151,7 +151,7 @@ public class StudyPack {
             Require(p.Initial?p.Subject=="基础测评"&&p.Size>=p.Areas().Length&&p.Size<=16:Subject(p.Grade,p.Subject)&&p.Size>=5&&p.Size<=30);
             Require(p.Items.Count<=p.Size&&(p.Items.Count==p.Size||p.Items.Count==0||!p.Initial&&p.Items.Count%5==0));
             foreach(var i in p.Items)Require(p.Areas().Contains(i.subject)&&Valid(i.topic,900)&&Valid(i.q,900)&&Valid(i.why,900)&&
-                i.Valid()&&(p.Result==null||!i.Written()||!i.Answered()||i.Passed.HasValue&&Valid(i.Feedback,900)));
+                i.Valid()&&(i.Mistake==""||p.Result!=null&&i.Wrong())&&(p.Result==null||!i.Written()||!i.Answered()||i.Passed.HasValue&&Valid(i.Feedback,900)));
             if(p.Locked||p.Result!=null)Require(p.Items.Count==p.Size&&p.Answered()>0&&(!p.Initial||p.Items.All(i=>!i.Blank())&&p.Areas().All(a=>p.Items.Any(i=>i.subject==a))));
             if(p.Result!=null)Require(p.Locked&&Valid(p.Result.summary)&&p.Result.plans.Length==p.Areas().Length&&p.Result.plans.All(PlanOk));
         }
@@ -164,15 +164,34 @@ public class StudyPack {
     static bool Prefix(Lesson a,Lesson b)=>a.Subject==b.Subject&&a.Grade==b.Grade&&a.Turns.Count<=b.Turns.Count&&
         a.Turns.Select(t=>t.content).SequenceEqual(b.Turns.Take(a.Turns.Count).Select(t=>t.content));
     static bool ExtendsPaper(Paper a,Paper b)=>a.Grade==b.Grade&&a.Subject==b.Subject&&a.Size==b.Size&&a.Items.Count<=b.Items.Count&&
-        a.Items.Select((x,k)=>SameQuestion(x,b.Items[k])&&(x.Blank()||x.Value()==b.Items[k].Value()&&x.Pick==b.Items[k].Pick)).All(x=>x);
+        a.Items.Select((x,k)=>SameQuestion(x,b.Items[k])&&(x.Note==""||x.Note==b.Items[k].Note)&&(x.Blank()||x.Value()==b.Items[k].Value()&&x.Pick==b.Items[k].Pick)).All(x=>x);
+    static bool Conflicts(string a,string b)=>a!=""&&b!=""&&a!=b;
+    static bool CombineReviewed(Paper a,Paper b,ref bool changed){
+        if(a.Result==null||b.Result==null||a.Items.Count!=b.Items.Count)return false;
+        var json=Json();
+        var copy=json.Deserialize<Paper>(json.Serialize(a));
+        // Compare all immutable fields before accepting any annotations.
+        for(int j=0;j<copy.Items.Count;j++){
+            if(Conflicts(copy.Items[j].Mistake,b.Items[j].Mistake))return false;
+            copy.Items[j].Mistake=b.Items[j].Mistake;
+        }
+        if(json.Serialize(copy)!=json.Serialize(b))return false;
+        for(int j=0;j<a.Items.Count;j++)if(a.Items[j].Mistake==""&&b.Items[j].Mistake!=""){
+            a.Items[j].Mistake=b.Items[j].Mistake;changed=true;
+        }
+        return true;
+    }
     static bool SameQuestion(QuizItem x,QuizItem y)=>x.type==y.type&&x.q==y.q&&x.subject==y.subject&&x.answer==y.answer&&x.options.SequenceEqual(y.options);
     static bool CombineOpen(Paper a,Paper b){
         if(a.Locked||b.Locked||a.Grade!=b.Grade||a.Subject!=b.Subject||a.Size!=b.Size||a.Items.Count!=b.Items.Count)return false;
         for(int j=0;j<a.Items.Count;j++){
             var x=a.Items[j];var y=b.Items[j];
-            if(!SameQuestion(x,y)||!x.Blank()&&!y.Blank()&&(x.Pick!=y.Pick||x.Value()!=y.Value()))return false;
+            if(!SameQuestion(x,y)||Conflicts(x.Note,y.Note)||!x.Blank()&&!y.Blank()&&(x.Pick!=y.Pick||x.Value()!=y.Value()))return false;
         }
-        for(int j=0;j<a.Items.Count;j++)if(a.Items[j].Blank())a.Items[j].CopyChoice(b.Items[j]);
+        for(int j=0;j<a.Items.Count;j++){
+            if(a.Items[j].Blank())a.Items[j].CopyChoice(b.Items[j]);
+            if(a.Items[j].Note=="")a.Items[j].Note=b.Items[j].Note;
+        }
         return true;
     }
     static string Clip(string s,int n=180)=>s==null?"":s.Substring(0,Math.Min(n,s.Length));
@@ -216,16 +235,22 @@ public class StudyPack {
             }
             next.Chats.Add(c);Changed(c.Grade,c.Subject);
         }
+        bool annotationsChanged=false;
         foreach(var p in Papers){
             var other=next.Papers.FirstOrDefault(a=>a.Id==p.Id);
             if(other!=null){
                 if(json.Serialize(other)==json.Serialize(p)||p.Result==null&&(!p.Locked||other.Locked)&&ExtendsPaper(p,other))continue;
+                if(CombineReviewed(other,p,ref annotationsChanged))continue;
                 if(CombineOpen(other,p)){
                     foreach(string s in p.Areas())Changed(p.Grade,s);
                     continue;
                 }
                 if(other.Result==null&&ExtendsPaper(other,p))next.Papers.Remove(other);
-                else other.Id=Guid.NewGuid().ToString("N");
+                else{
+                    string old=other.Id;other.Id=Guid.NewGuid().ToString("N");
+                    foreach(var card in next.Cards.Where(c=>!c.Word&&c.Id.StartsWith(old+"-",StringComparison.Ordinal)))
+                        card.Id=other.Id+card.Id.Substring(old.Length);
+                }
             }
             next.Papers.Add(p);
             foreach(string s in p.Areas())Changed(p.Grade,s);
@@ -234,7 +259,7 @@ public class StudyPack {
         next.Papers=next.Papers.OrderByDescending(x=>x.Time,StringComparer.Ordinal).ToList();
         next.Diagnosed=local.Diagnosed||next.Papers.Any(p=>p.Initial&&p.Result!=null);
         var fresh=Memories.Where(m=>!local.Memories.Any(l=>l.Text==m.Text)).GroupBy(m=>m.Text).Select(g=>g.First()).ToList();
-        bool extra=false;
+        bool extra=annotationsChanged;
         foreach(var c in Cards){
             var existing=next.Cards.FirstOrDefault(x=>x.Id==c.Id||c.Word&&x.Word&&c.Grade==x.Grade&&x.Question.Equals(c.Question,StringComparison.OrdinalIgnoreCase));
             if(existing!=null){

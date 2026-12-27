@@ -3,13 +3,13 @@ import base64
 import ctypes as C
 import io
 import json
+import logging
+from logging.handlers import RotatingFileHandler
+import os
 import re
 import sys
 import wave
 from pathlib import Path
-
-import numpy as np
-import onnxruntime as ort
 
 ROOT = Path(__file__).resolve().parent / "Speech"
 TTS = ROOT / "Kokoro"
@@ -201,14 +201,48 @@ def probe(req):
     return {"result": "朗读合成和发音检测均已通过。"}
 
 
-if __name__ == "__main__":
+def log_failure(req, err):
+    """Keep diagnostics separate from stdout, which is the JSON protocol."""
+    action = req.get("action") if isinstance(req, dict) else None
+    if action not in ("speak", "guide", "assess", "probe"):
+        action = "startup"
     try:
+        detail = str(err).splitlines()[0][:600] if str(err) else ""
+        if detail.startswith("词典未收录"):
+            detail = "词典未收录部分单词"
+        if isinstance(req, dict):
+            for key, value in req.items():
+                if key != "action" and isinstance(value, str) and value:
+                    detail = detail.replace(value, "[redacted]")
+        detail = re.sub(r"(?i)(?:[a-z]:[\\/]|\\\\|https?://).*", "[path]", detail)
+        detail = re.sub(r"(?i)(?:bearer\s+|sk-|api[_-]?key\s*[:=]|token\s*[:=]).*", "[redacted]", detail)
+        folder = Path(os.environ["LOCALAPPDATA"]) / "SproutStudy" / "logs"
+        folder.mkdir(parents=True, exist_ok=True)
+        handler = RotatingFileHandler(folder / "voice.log", maxBytes=262144, backupCount=2, encoding="utf-8")
+        try:
+            handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+            handler.emit(logging.LogRecord("voice", logging.ERROR, "", 0, "%s %s: %s",
+                                           (action, type(err).__name__, detail), None))
+        finally:
+            handler.close()
+    except (OSError, KeyError, ValueError):
+        print("Voice diagnostic unavailable:", type(err).__name__, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    args = {}
+    try:
+        import numpy as np
+        import onnxruntime as ort
         args = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
         result = {"speak": speak, "guide": guide, "assess": assess, "probe": probe}[args["action"]](args)
-    except (FileNotFoundError, OSError):
-        result = {"error":"本地语音文件不完整，请检查 Speech 目录和模型路径。"}
-    except ValueError as err:
-        result = {"error": str(err)[:180]}
     except Exception as err:
-        result = {"error":"模型载入或推理失败，请检查格式。"+type(err).__name__}
+        log_failure(args, err)
+        if isinstance(err, (OSError, ImportError)):
+            message = "本地语音文件不完整，请检查 Speech 目录和模型路径。"
+        elif isinstance(err, ValueError):
+            message = str(err)[:180]
+        else:
+            message = "模型载入或推理失败，请检查格式。"
+        result = {"error": message + "（" + type(err).__name__ + "）"}
     print(json.dumps(result, ensure_ascii=True))

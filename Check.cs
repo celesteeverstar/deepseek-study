@@ -395,9 +395,29 @@ partial class Study{
         data=Store.Read();Go(0);Expect(page==0&&data.Diagnosed&&data.Papers.Count==1,"No repeated onboarding after reload");
         if(Art.HasArt){Click("换插图");Check.Picture(root,"gallery",1098,780);ChooseImage(11);Check.Picture(root,"extra");Expect(Store.Read().HeroPose==11,"Picture choice persisted");ChooseImage(2);}
         examLength=20;Page(6,"exam");Click("生成试卷");await Wait();Expect(paper.Items.Count==20&&paper.Answered()==0,"Subject exam 20 questions");
+        var reversed=new QuizItem{type="判断题",answer="正确",options=new[]{"错误","正确"}};
+        reversed.Prepare();Expect(reversed.answer=="B"&&reversed.Valid(),"Reversed true/false options");
+        Check.Picture(root,"exam-note",1098,860);
+        var noteBox=Find<TextBox>(body).First(t=>Equals(t.Tag,"quiz-note"));
+        noteBox.Text="为什么要通分？";FlushAnswers();
+        Expect(paper.Answered()==0&&paper.Items[0].Blank()&&Store.Read().Papers.First().Items[0].Note==noteBox.Text,"Note-only answer stays blank and saves");
         paper.Items[0].Pick=1;paper.Items[1].Pick=4;paper.Items[2].Pick=0;
+        Expect(paper.Items[0].Reply()=="B\n备注：（为什么要通分？）"&&paper.Items[2].Reply()=="A"&&paper.Items[3].Reply()=="未作答","Optional note only appended when filled");
         ProcessPaper(true);await Wait();
         Expect(paper.Answered()==2&&paper.Right()==1&&paper.Result!=null,"Scoring ignores blanks and skip");
+        Expect(Check.requests.Last().Contains("备注：（为什么要通分？）"),"Grading receives question note");
+        Check.Picture(root,"exam-reason",1098,1120);
+        var cause=Find<TextBox>(body).Single(t=>Equals(t.Tag,"quiz-mistake"));
+        int beforeCause=Check.requests.Count;
+        cause.Text="我把分母也相加了";FlushAnswers();
+        StudyCard.Sync(data);
+        var wrongCard=data.Cards.Single(x=>x.Id==paper.Id+"-0");
+        Expect(wrongCard.Annotation(data).Contains(cause.Text)&&wrongCard.Annotation(new Data())==""&&Store.Read().Papers.First().Items[0].Mistake==cause.Text&&Check.requests.Count==beforeCause,"Mistake saved for only this learner and question without API call");
+        cause.Clear();FlushAnswers();Expect(!wrongCard.Annotation(data).Contains("我的错因"),"Clearing mistake removes review context");
+        cause.Text="我把分母也相加了";FlushAnswers();
+        var lookup=new Lesson{Grade=paper.Grade,Subject=paper.Subject};
+        Expect(Recall.Search(data,lookup,"错因",false).Contains(cause.Text)&&!Recall.Search(data,new Lesson{Grade=paper.Grade,Subject="英语"},"错因",false).Contains(cause.Text),"Retrieve self-reported cause only in relevant class");
+        data.NoMemory=true;Expect(!Recall.Search(data,lookup,"错因",false).Contains(cause.Text),"Pause automatic mistake recall");data.NoMemory=false;
         Page(7,"social");Send("我喜欢足球");await Wait();
         Expect(current.Answers()==0&&data.Memories.Single().Text=="我喜欢足球"&&!current.Turns.Last().content.Contains("META"),"Social memory separate, metadata hidden");
         Page(8,"memory");data.Effort="high";
@@ -470,13 +490,18 @@ partial class Study{
         var splitDest=Store.Read();
         var left=splitDest.Papers.First(paperItem=>!paperItem.Initial);
         var right=splitPack.Papers.First(paperItem=>!paperItem.Initial);
+        Expect(right.Items[0].Mistake=="我把分母也相加了"&&right.Items[0].Note=="为什么要通分？","Study pack retains both annotations");
+        left.Items[0].Mistake="";
+        var reviewedMerge=await splitPack.Merge(splitDest,CancellationToken.None,s=>{});
+        Expect(reviewedMerge.Papers.Count==splitDest.Papers.Count&&reviewedMerge.Papers.Single(p=>p.Id==left.Id).Items[0].Mistake==right.Items[0].Mistake,"Merge complements reviewed mistakes without duplicate papers");
         foreach(var sheet in new[]{left,right}){
             sheet.Locked=false;sheet.Result=null;
-            foreach(var item in sheet.Items)item.Pick=-1;
+            foreach(var item in sheet.Items){item.Pick=-1;item.Mistake="";}
         }
+        left.Items[0].Note="";
         left.Items[0].Pick=2;right.Items[1].Pick=0;
         var joined=await splitPack.Merge(splitDest,CancellationToken.None,s=>{});
-        Expect(joined.Papers.Count==splitDest.Papers.Count&&joined.Papers.Single(x=>x.Id==left.Id).Answered()==2&&left.Answered()==1,"Complementary answers merged without changing original");
+        Expect(joined.Papers.Count==splitDest.Papers.Count&&joined.Papers.Single(x=>x.Id==left.Id).Answered()==2&&left.Answered()==1&&joined.Papers.Single(x=>x.Id==left.Id).Items[0].Note==right.Items[0].Note,"Complementary answers and notes merged without changing original");
         bool cancelled=false;
         try{await splitPack.Merge(splitDest,new CancellationToken(true),s=>{});}catch(OperationCanceledException){cancelled=true;}
         Expect(cancelled&&left.Answered()==1&&Store.Read().Papers.First(x=>x.Id==left.Id).Locked,"Cancelled merge kept previous database");
@@ -508,7 +533,7 @@ partial class Study{
         Click("开始基础测评");await Wait();
         Expect(paper.Size==9&&paper.Items.Count==9&&paper.Areas().Length==4,"AI decides diagnostic length");
         Check.Picture(root,"mixed");
-        var fields=Find<TextBox>(body).ToArray();
+        var fields=Find<TextBox>(body).Where(t=>!Equals(t.Tag,"quiz-note")).ToArray();
         fields[0].Text="   ";Expect(paper.Answered()==0&&paper.Items[2].Blank(),"Whitespace does not count");
         Click("☐   C    三");Click("☐   A    一");Click("○   A    正确");
         Expect(paper.Items[0].Correct()&&paper.Items[1].Correct(),"Multiple choice order and true or false");

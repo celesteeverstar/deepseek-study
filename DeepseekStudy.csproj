@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <LangVersion>latest</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Whale.ico</ApplicationIcon>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>deepseek伴学</AssemblyName>
+    <StartupObject>Program</StartupObject>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(StudyTest)' == 'true'">
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Check</AssemblyName>
+    <StartupObject>Check</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" Exclude="Check.cs" />
+    <Compile Include="Check.cs" Condition="'$(StudyTest)' == 'true'" />
+    <EmbeddedResource Include="Art/*.png">
+      <LogicalName>%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <Reference Include="System.Xaml;WindowsBase;PresentationCore;PresentationFramework;System.Web.Extensions;System.Windows.Forms;System.Net.Http;System.Security;System.Drawing" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.22621.3233" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
