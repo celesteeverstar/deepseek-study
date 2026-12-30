@@ -41,7 +41,7 @@ sealed class Recall:IDisposable {
             foreach(var lesson in d.Chats){
                 if(!wide&&(lesson.Subject!=c.Subject||lesson.Grade!=c.Grade&&!(c.Grade<=12&&lesson.Grade==c.Grade-1)))continue;
                 var r=lesson.Summary;
-                string prefix=Learning.Grades[lesson.Grade-1]+" "+lesson.Subject+" ";
+                string prefix=Learning.NameOf(lesson.Grade)+" "+lesson.Subject+" ";
                 if(r!=null){
                     Add(prefix+"计划 "+r.next.topic+" "+r.next.goal);
                     Add(prefix+"进度 "+r.topic+" "+r.summary);

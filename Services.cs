@@ -133,7 +133,7 @@ static partial class Store {
         var plain=System.Security.Cryptography.ProtectedData.Unprotect(bytes,null,System.Security.Cryptography.DataProtectionScope.CurrentUser);
         string raw=System.Text.Encoding.UTF8.GetString(plain);
         var all=raw.TrimStart().StartsWith("[")?Json().Deserialize<List<Data>>(raw):new List<Data>{Json().Deserialize<Data>(raw)};
-        if(all==null||all.Count==0||all.Any(d=>d==null||d.Grade<0||d.Grade>Learning.Grades.Length||d.Chats==null||d.Papers==null))throw new InvalidDataException(Lang.Get("备份内容不完整。"));
+        if(all==null||all.Count==0||all.Any(d=>d==null||d.Grade<0||(d.Grade>Learning.Grades.Length&&!d.CustomExams.Any(x=>CustomExam.Valid(x)&&x.Id==d.Grade))||d.Chats==null||d.Papers==null))throw new InvalidDataException(Lang.Get("备份内容不完整。"));
         Atomic(FilePath,bytes,Backup(Folder,"before-restore"));return Read();
     }
 }

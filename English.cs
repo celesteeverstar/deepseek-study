@@ -28,19 +28,21 @@ partial class Study {
         bool changed=false;
         Modal(Lang.Get("收藏到单词本"),s=>{
             var field=Field(word,60);
-            var meaning=Area("",200,66);var example=Area("",230,76);var ipa=Field("",160);
+            var meaning=Area("",200,66);var example=Area("",230,76);var ipa=Field(LearnerIpa.Lookup(word,data.Voice)??"",160);
+            string suggested=ipa.Text;
+            field.TextChanged+=(a,b)=>{suggested=LearnerIpa.Lookup(field.Text,data.Voice)??"";ipa.Text=suggested;};
             var fetch=ActionBtn(Lang.Get("查释义和例句"),()=>s.Run(async ct=>{
                 string w=NormalizeLine(field.Text);
                 if(!Readable(w))throw new InvalidOperationException(Lang.Get("请先输入英语单词或短语。"));
                 var info=await ToolsAI.JsonCall(data,"词典",PromptBook.Text(data,"英语 · 词典"),w,ct);
                 meaning.Text=CutText(info.Get("meaning"),200);example.Text=CutText(info.Get("example"),230);
-                ipa.Text=(await SpeechEngine.Local(data.Voice,w,null,ct,true)).ipa;
+                ipa.Text=suggested=LearnerIpa.Lookup(w,data.Voice)??(await SpeechEngine.Local(data.Voice,w,null,ct,true)).ipa;
             }),false);
             var save=ActionBtn(Lang.Get("加入复习"),()=>{
                 string w=NormalizeLine(field.Text);
                 if(!Readable(w)||meaning.Text.Trim()==""){s.Note.Text=Lang.Get("请填写英文和中文释义。");return;}
                 if(data.Cards.Any(c=>c.Word&&c.Grade==data.Grade&&string.Equals(c.Question,w,StringComparison.OrdinalIgnoreCase))){s.Note.Text=Lang.Get("这个词已经在单词本里了。");return;}
-                data.Cards.Add(new StudyCard{Question=w,Topic="英语词汇",Subject=data.Grade<=12?"英语":subject,Word=true,Grade=data.Grade,Time=Store.Now(),Meaning=meaning.Text.Trim(),Sample=example.Text.Trim(),IPA=ipa.Text.Trim()});
+                data.Cards.Add(new StudyCard{Question=w,Topic="英语词汇",Subject=data.Grade<=12?"英语":subject,Word=true,Grade=data.Grade,Time=Store.Now(),Meaning=meaning.Text.Trim(),Sample=example.Text.Trim(),IPA=LearnerIpa.Filter(w,ipa.Text),IpaReviewed=ipa.Text.Trim()!=suggested&&LearnerIpa.Filter(w,ipa.Text)!=""});
                 Save();changed=true;s.Close();
             });
             s.Add(T(Lang.Get("单词或短语")),field,Wrap(fetch,VoiceButton(Lang.Get("听示范"),18,()=>s.Run(ct=>SpeakForStudy(field.Text,ct)))),

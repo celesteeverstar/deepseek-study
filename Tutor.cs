@@ -15,7 +15,7 @@ partial class Study {
         if(pending!=null||current==null||current.Summary!=null)return;
         if(data.Api()==null){if(!closing&&text!=null)draft=text;return;}
         if(!closing&&string.IsNullOrWhiteSpace(text))return;
-        if(closing&&current.Answers()==0&&!current.Closing)return;
+        if(closing&&current.Answers()==0&&!current.Unscored&&!current.Closing)return;
         var c=current;
         error="";pending=new CancellationTokenSource();
         if(!closing)draft=text.Trim();
@@ -44,11 +44,12 @@ partial class Study {
         var next=lesson.Summary.next;
         Send("请按学习计划带我学习「"+next.topic+"」，从这道题开始："+next.question);
     }
-    static Border Message(Turn turn){
+    static Border Message(Turn turn,Action<string> quote=null){
         bool mine=turn.role=="user";
         var t=new TextBox{Text=turn.content,FontSize=15,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,
             Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=B(ink),Padding=new Thickness(0),
             IsReadOnlyCaretVisible=false,Cursor=Cursors.IBeam,VerticalContentAlignment=V.Center};
+        if(!mine&&quote!=null)QuoteMenu(t,quote);
         TextBlock.SetLineHeight(t,25);
         var b=Card(t,mine?"DBE8FF":"FFFFFF",14,13,mine?null:edge);
         b.HorizontalAlignment=mine?H.Right:H.Left;
@@ -72,16 +73,16 @@ partial class Study {
         style.IsEnabled=empty;
         style.HorizontalAlignment=H.Left;
         var controls=english?EnglishTabs(sub):Row(sub,M(style,9));
-        var done=ActionBtn(Lang.Get("完成本段"),()=>Send(null,true),false,10);
-        done.IsEnabled=connected&&c.Answers()>0&&!empty&&!c.Closing&&c.Summary==null;
+        var done=ActionBtn(Lang.Get("完成本段"),()=>FinishLesson(c),false,10);
+        done.IsEnabled=connected&&!empty&&!c.Closing&&c.Summary==null;
         var count=T(c.Turns.Count==0?Lang.Get("AI 定题量"):Lang.Get("已作答")+"  "+c.Progress(),13,muted);
         var progress=Row(count,M(done,13));
         if(english)controls.Children.Add(M(style,10));
         FrameworkElement head=Pair(FitRow(controls),progress);
-        done.ToolTip=Lang.Get("至少实际尝试一道题才能完成本段");
+        done.ToolTip=Lang.Get("已答过但未计数？点这里核对，或只整理笔记。");
         if(english)head.SizeChanged+=(s,e)=>{
             count.Visibility=e.NewSize.Width<695?Visibility.Collapsed:Visibility.Visible;
-            done.ToolTip=count.Visibility==Visibility.Visible?Lang.Get("至少实际尝试一道题才能完成本段"):count.Text;
+            done.ToolTip=count.Visibility==Visibility.Visible?Lang.Get("已答过但未计数？点这里核对，或只整理笔记。"):count.Text;
         };
         if(social){
             var clear=ActionBtn(Lang.Get("清空聊天"),()=>{
@@ -92,6 +93,7 @@ partial class Study {
             head=Pair(T(Lang.Get("聊天不会计入课堂作答。"),13,muted),clear);
         }
         head.IsEnabled=!busy;
+        TextBox inputField=null;
         var list=Col();
         var sc=Scroll(M(list,32,3,32,10));
         var footer=Col();
@@ -122,7 +124,7 @@ partial class Study {
             int replyIndex=0;
             foreach(var turn in c.Turns){
                 if(turn.role=="assistant")list.Children.Add(M(Row(Avatar(29,Alternate),M(Short(c.Models.ElementAtOrDefault(replyIndex++)??c.Model,12,muted,false,360),9)),0,2,0,5));
-                list.Children.Add(Message(turn));
+                list.Children.Add(Message(turn,busy||c.Closing?null:(Action<string>)(part=>{if(inputField!=null)InsertQuestion(inputField,part);})));
                 if(Learning.MathSubject(c.Grade,c.Subject))AddMath(list,turn.content);
                 if(english&&!busy&&turn.role=="assistant"){
                     var lines=EnglishLines(turn.content);
@@ -136,6 +138,9 @@ partial class Study {
                     }
                 }
             }
+        }
+        if(!social&&!busy&&c.Turns.Count>=2&&StudyFocus.Request(c.Turns[c.Turns.Count-2].content)&&StudyFocus.For(data,c.Grade,c.Subject).Any()){
+            list.Children.Add(Card(Pair(T(Lang.Get("已保存到知识笔记。"),14,blue,true),ActionBtn(Lang.Get("查看笔记"),()=>{Go(3);filter=c.Subject;Draw();},false)),light,10));
         }
         if(!connected){
             footer.Children.Add(M(Card(Pair(T(Lang.Get("未连接 API。可以先写下内容，连接后再发送。"),13,ink),
@@ -155,7 +160,7 @@ partial class Study {
             var retry=ActionBtn(Lang.Get("重试整理"),()=>Send(null,true),true,7);retry.IsEnabled=connected;
             footer.Children.Add(Card(Pair(T(Lang.Get("本段待整理，对话已保留。"),14,ink,true),retry)));
         }else{
-            var field=Field(draft,3000);field.AcceptsReturn=true;field.TextWrapping=TextWrapping.Wrap;
+            var field=inputField=Field(draft,3000);field.AcceptsReturn=true;field.TextWrapping=TextWrapping.Wrap;
             field.Height=70;field.VerticalContentAlignment=V.Top;field.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             field.BorderThickness=new Thickness(0);field.Padding=new Thickness(2,3,2,3);field.FontSize=15;
             var box=new Grid();box.Children.Add(field);
@@ -166,13 +171,16 @@ partial class Study {
             field.TextChanged+=(s,e)=>Changed();Changed();
             field.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.None){e.Handled=true;Send(field.Text);}};
             field.Loaded+=(s,e)=>{field.Focus();field.CaretIndex=field.Text.Length;};
+            if(!social&&c.Attempts==0&&c.Turns.Count>=4&&connected)
+                footer.Children.Add(M(T(Lang.Get("已答过但没计数？点右上角「完成本段」可补记。"),13,blue),3,0,0,7));
             var helpers=Row();
             if(!social){
+                helpers.Children.Add(M(Btn(T(Lang.Get("标记不熟"),13,blue,true),()=>MarkFocus(c.Subject,field.Text),light,10,6),0,0,7));
                 helpers.Children.Add(Btn(Row(Icon(9,blue,16),M(T(Lang.Get("图片识题"),13,blue,true),5)),()=>PhotoQuestion(field),light,10,6));
                 if(Learning.MathSubject(data.Grade,subject))helpers.Children.Add(M(Btn(T(Lang.Get("公式与作图"),13,blue,true),MathBoard,light,10,6),7));
             }
             helpers.Children.Add(M(T(Lang.Get("Enter 发送  ·  Shift + Enter 换行"),12,muted),8));
-            footer.Children.Add(Card(Col(box,Pair(helpers,send)),white,12));
+            footer.Children.Add(Card(Col(box,Pair(FitRow(helpers),send)),white,12));
         }
         if(!empty||busy)sc.Loaded+=(s,e)=>sc.ScrollToEnd();
         body.Children.Add(Between(M(head,32,1,32,14),sc,M(footer,32,0,32,22)));
@@ -210,15 +218,20 @@ partial class Study {
         var p=Col();
         bool Show(string s)=>filter==""||filter==s;
         if(page==2){
+            p.Children.Add(M(TodayPlan(filter!=""?filter:all.Contains(subject)?subject:all[0]),0,0,0,14));
             foreach(var c in data.Plans().Where(x=>Show(x.Subject))){
                 var title=Pair(Row(Tag(Lang.Get(c.Subject)),M(Short(Lang.Get("上一段  ·")+"  "+c.Summary.topic,14,ink,true,345),10)),T(c.Time,12,muted));
                 p.Children.Add(M(Card(Col(title,Plan(c,true))),0,0,0,15));
             }
         }else if(page==3){
+            p.Children.Add(M(Card(Pair(T(Lang.Get("没做过题也能记下不熟的内容，不影响成绩。"),14,ink),ActionBtn(Lang.Get("标记不熟"),()=>MarkFocus(filter==""?subject:filter,choose:true))),light,14),0,0,0,14));
             foreach(var s in all.Where(Show)){
-                var lessons=Learning.Done(data,s).ToList();if(lessons.Count==0)continue;
-                var notes=Learning.Notes(data,s).ToArray();
-                var sub=Col(Pair(Row(Book(s),M(T(Lang.Get(s)+"   ·   "+notes.Length+" "+Lang.Get("个知识点"),17,ink,true),10)),ActionBtn(Lang.Get("去学习"),()=>OpenSubject(s),false,7)));
+                var lessons=Learning.Done(data,s).ToList();
+                var manual=StudyFocus.For(data,data.Grade,s).ToList();
+                if(lessons.Count==0&&manual.Count==0)continue;
+                var notes=lessons.SelectMany(x=>x.Summary.points).GroupBy(x=>StudyFocus.Key(x.name)).Select(g=>g.First()).ToArray();
+                var sub=Col(Pair(Row(Book(s),M(T(Lang.Get(s)+"   ·   "+(notes.Length+manual.Count)+" "+Lang.Get("个知识点"),17,ink,true),10)),ActionBtn(Lang.Get("去学习"),()=>OpenSubject(s),false,7)));
+                foreach(var item in manual)sub.Children.Add(FocusCard(item));
                 var questions=lessons.SelectMany(x=>x.Summary.questions).Distinct().ToArray();
                 if(questions.Length>0){
                     sub.Children.Add(M(T(Lang.Get("最近问过"),15,blue,true),0,11,0,5));
@@ -230,7 +243,7 @@ partial class Study {
         }else{
             foreach(var c in data.Chats.Where(x=>!x.FromPaper&&Show(x.Subject))){
                 var panel=Col();
-                var title=Col(Short(c.Title(),16,ink,true),M(Short(Lang.Get(Learning.Grades[c.Grade-1])+"   ·   "+Lang.Get(c.Subject)+"   /   "+Lang.Get(c.Mode)+"   ·   "+c.Time+"   ·   "+c.Model,13,muted),0,4));
+                var title=Col(Short(c.Title(),16,ink,true),M(Short(Lang.Get(Learning.NameOf(c.Grade))+"   ·   "+Lang.Get(c.Subject)+"   /   "+Lang.Get(c.Mode)+"   ·   "+c.Time+"   ·   "+c.Model,13,muted),0,4));
                 var expander=new Expander{Header=Lang.Get("查看对话与整理"),Margin=new Thickness(0,13,0,0),Foreground=B(blue)};
                 expander.Expanded+=(s,e)=>{
                     if(expander.Content!=null)return;

@@ -39,7 +39,7 @@ static partial class Ai {
 }
 
 partial class Study {
-    Window OptionDialog(string title,int height)=>new Window{Owner=this,Title=title,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+    Window OptionDialog(string title,int height)=>new StudyDialog{Owner=this,Title=title,WindowStartupLocation=WindowStartupLocation.CenterOwner,
         Width=Math.Min(590,SystemParameters.WorkArea.Width),Height=Math.Min(height,SystemParameters.WorkArea.Height),
         Background=B("F8FAFF"),FontFamily=this.FontFamily,ShowInTaskbar=false,MinHeight=365,MinWidth=430};
     static PasswordBox SecretField()=>new PasswordBox{MaxLength=2048,Padding=new Thickness(10,9,10,9),FontSize=15,BorderBrush=B(edge)};

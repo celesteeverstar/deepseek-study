@@ -14,7 +14,7 @@ using static Art;
 
 public class Memo { public string Kind,Text,Time,Replaces="";public bool Temporary; }
 public class Vocabulary {public string word,zh,example,ipa;}
-public class Markers { public int target;public string attempt,task,solution,reason,topic;public bool? correct; public Memo[] memory; public Vocabulary[] vocabulary; }
+public class Markers { public int target;public string attempt,task,solution,reason,topic;public bool? correct; public Memo[] memory; public Vocabulary[] vocabulary; public PointNote[] focus; }
 static class Conversation {
     public const string Code="[[META]]";
     static readonly Regex nickname=new Regex(@"^\s*(?:请)?(?:以后|今后|从现在起|从今往后)[，, ]*(?:请|就|都|请都)?(?:叫我|喊我|称呼我)\s*[「“""‘]?([\p{L}·]{1,12}?)[」”""’]?(?:吧|就好|就行)?[。！!~～]?\s*$");
@@ -43,13 +43,15 @@ static class Conversation {
         }
         if(c.Social())return guide+"有记录时才在回复末另起一行附上。";
         guide+=PromptBook.Text(d,"课堂 · 判分");
+        if(StudyFocus.Request(input))guide+="学生明确要求总结自己不熟的内容。本次优先直接讲解核心概念、常见误区和例子，不算作答。末尾的同一个 JSON 中增加 focus 数组，最多 5 项，每项 name 须从学生原话连续摘录知识点名称，note 用 200 字以内总结该知识点、例子和自检方法。不要推断未提到的不足。";
         if(Study.EnglishArea(c.Grade,c.Subject))guide+=PromptBook.Text(d,"英语 · 生词");
         return guide+"回复末另起一行输出一个 JSON，字段用连续原文："+Code+
             (memory?@"{""target"":3,""attempt"":"""",""task"":"""",""memory"":[]}":@"{""target"":3,""attempt"":"""",""task"":""""}");
     }
     public static bool Counts(Lesson c,string question,Markers meta){
-        if(c.Social()||c.Turns.Count==0||string.IsNullOrWhiteSpace(c.TaskText)||string.IsNullOrWhiteSpace(meta?.attempt)||
-           !question.Contains(meta.attempt.Trim())||!c.Turns.Last().content.Contains(c.TaskText))return false;
+        if(c.Social()||StudyFocus.Request(question)||LessonProgress.SaysOnlyOK(question)||c.Turns.Count==0||string.IsNullOrWhiteSpace(meta?.attempt)||
+           !LessonProgress.Matches(question,meta.attempt))return false;
+        if(LessonProgress.ActiveQuestion(c)==""&&!(meta.correct.HasValue&&Regex.IsMatch(c.Turns.Last().content,@"[?？]|请选择|请回答|请计算|please choose",RegexOptions.IgnoreCase)))return false;
         string s=Regex.Replace(question,@"[\s，。！？,.!？?～~]","").ToLowerInvariant();
         if(s.Length==0||!Regex.IsMatch(s,@"[\p{L}\p{N}+\-×÷=<>]"))return false;
         return !Regex.IsMatch(s,@"^(嗯+|哦+|好[的吧]?|知道了|明白了|懂了|谢谢.*|嗨|你好.*|哈哈+|再见|继续|下一题|换一题|跳过|不会|我不会.*|我不懂.*|我不知道.*|不知道.*|看不懂.*|不明白.*|不会做.*|不想答.*|没想好.*|没做.*|提示.*|请.*提示.*|我想聊.*|随便聊.*|我没.*答.*|.*能不能.*|给我讲.*|帮我.*|请问.*|再说一遍.*|.*直接说答案.*|.*给.*提示.*|.*告诉我答案.*|怎么做.*|为什么.*|再讲.*|ok|idontknow)$");
@@ -98,27 +100,32 @@ static class Conversation {
                 m=new JavaScriptSerializer().Deserialize<Markers>(part.Substring(a,b-a+1));
             }catch(ArgumentException){}catch(InvalidOperationException){}
         }
-        bool counted=Counts(c,q,m);
+        bool structured=Counts(c,q,m);
+        bool counted=structured||LessonProgress.ExplicitFeedback(c,q,reply);
+        StudyFocus.Capture(d,c,q,reply,m?.focus);
         if(!c.Social()&&Study.EnglishArea(c.Grade,c.Subject)&&m?.vocabulary!=null){
             foreach(var v in m.vocabulary.Take(2)){
                 var word=v?.word?.Trim();
                 if(string.IsNullOrEmpty(word)||!Regex.IsMatch(word,@"^[A-Za-z][A-Za-z' -]{0,49}$")||string.IsNullOrWhiteSpace(v.zh)||v.zh.Length>100||
                    (v.ipa??"").Length>120||(v.example??"").Length>230||q.IndexOf(word,StringComparison.OrdinalIgnoreCase)<0||
                    d.Cards.Any(x=>x.Grade==c.Grade&&x.Word&&x.Question.Equals(word,StringComparison.OrdinalIgnoreCase)))continue;
-                d.Cards.Add(new StudyCard{Word=true,Question=word,Grade=c.Grade,Time=Store.Now(),Subject=c.Subject,Meaning=v.zh,IPA=v.ipa??"",Sample=v.example??"",Topic="课堂生词"});
+                d.Cards.Add(new StudyCard{Word=true,Question=word,Grade=c.Grade,Time=Store.Now(),Subject=c.Subject,Meaning=v.zh,IPA=LearnerIpa.Lookup(word,d.Voice)??LearnerIpa.Filter(word,v.ipa),Sample=v.example??"",Topic="课堂生词"});
             }
         }
         if(counted){
             c.Attempts++;
-            if(m.correct.HasValue){
+            if(structured&&m.correct.HasValue){
                 d.Streak.Insert(0,m.correct.Value?1:0);if(d.Streak.Count>60)d.Streak.RemoveAt(60);
                 var series=d.ResultsFor(c.Subject);series.Insert(0,m.correct.Value?1:0);if(series.Count>20)series.RemoveAt(20);
-                if(!m.correct.Value)d.Cards.Insert(0,new StudyCard{Grade=c.Grade,Subject=c.Subject,Question=c.TaskText,Response=q,Time=Store.Now(),
+                if(!m.correct.Value)d.Cards.Insert(0,new StudyCard{Grade=c.Grade,Subject=c.Subject,Question=LessonProgress.ActiveQuestion(c)==""?c.Turns.Last().content:c.TaskText,Response=q,Time=Store.Now(),
                     Topic=m.topic??"课堂练习",Solution=m.solution??reply,Reason=m.reason??reply});
             }
         }
-        if(!c.Social()&&m!=null&&m.target>=1&&m.target<=Learning.Limit&&m.target>=c.Attempts+(counted?0:1))c.Target=m.target;
-        c.TaskText=!c.Social()&&!string.IsNullOrWhiteSpace(m?.task)&&reply.Contains(m.task.Trim())?m.task.Trim():"";
+        if(!c.Social()&&!StudyFocus.Request(q)&&m!=null&&m.target>=1&&m.target<=Learning.Limit&&m.target>=c.Attempts+(counted?0:1))c.Target=m.target;
+        var nextTask=c.Social()?"":LessonProgress.NextTask(reply,m?.task);
+        if(nextTask!=""){c.TaskText=nextTask;c.TaskTurn=c.Turns.Count+1;}
+        else if(counted||c.Social()||Regex.IsMatch(q.Trim(),@"^(跳过|下一题|换一题|结束本段)[。！!]?$")){c.TaskText="";c.TaskTurn=-1;}
+        else if(c.TaskText!=""&&c.TaskTurn<0&&c.Turns.Count>0&&LessonProgress.Matches(c.Turns.Last().content,c.TaskText))c.TaskTurn=c.Turns.Count-1;
         Extract(d,q,m);
         c.Turns.Add(new Turn("user",q));c.Turns.Add(new Turn("assistant",reply));
         c.Model=r.Model;c.Models.Add(r.Model);

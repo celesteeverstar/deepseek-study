@@ -214,6 +214,7 @@ partial class Study{
         await Learning.Finish(data,lesson,CancellationToken.None);
         OK(lesson.Attempts==1&&lesson.Summary!=null,"Mock classroom and summary");
         var previous=data;
+        await CheckStudyUpdates();
         SwitchTo("调试二号",true);
         OK(data!=previous&&data.Owner=="调试二号","New lab profile");
         OK(data.Memories.Count==0&&data.Cards.Count==0&&data.Profiles.Count==0,"Lab user has no inherited data or keys");
@@ -252,6 +253,86 @@ partial class Study{
         Check.Picture(Card(box),"dev-backup",600,90);
         Tap("退出调试");Check.Picture(root,"dev-settings",1098,800);
         OK(data==real&&page==5&&Lab.Current==null&&Store.Names().SequenceEqual(names)&&disk.SequenceEqual(File.ReadAllBytes(Store.FilePath))&&requests==Check.requests.Count,"Original users, stored bytes and request count unchanged");
+    }
+    async Task CheckStudyUpdates(){
+        void OK(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine("OK "+name);}
+        var before=data;var oldDelay=Lab.Current.Delay;
+        var child=new StudyDialog{ShowInTaskbar=false};
+        var handle=new System.Windows.Interop.WindowInteropHelper(child).EnsureHandle();
+        OK(!StudyDialog.HasMinButton(handle)&&child.ResizeMode==ResizeMode.CanResize&&ShowInTaskbar,"Modal cannot minimize separately and owner retains taskbar");
+        child.Close();
+        try{
+            Lab.Current.Delay=1;
+            var d=Lab.NewUser(false,5);d.Owner="专项验收";data=d;
+            var c=new Lesson{Grade=5,Subject="数学",Mode=Ai.Modes[0],Target=1};
+            Conversation.Commit(d,c,"开始",new Reply{Model="mock",Text="选 A 还是 B？\n[[META]]{\"task\":\"选A还是B?\",\"target\":1}"});
+            Conversation.Commit(d,c,"请给我提示",new Reply{Model="mock",Text="先比较两个数。"});
+            OK(c.Answers()==0&&LessonProgress.ActiveQuestion(c)!="","Task survives formatting changes and a missing hint marker");
+            Conversation.Commit(d,c,"A",new Reply{Model="mock",Text="回答正确！"});
+            OK(c.Answers()==1&&c.Closing&&d.Streak.Count==0,"Strong answer feedback recovers progress without inventing marks");
+            var missed=new Lesson{Grade=5,Subject="英语",Mode=Ai.Modes[0],Target=1};
+            foreach(string t in new[]{"开始","Which day?","Sunday","这个词是星期日","我知道了。","这题到这里就结束","好的","好"})missed.Turns.Add(new Turn(missed.Turns.Count%2==0?"user":"assistant",t));
+            OK(!LessonProgress.CanRecover(missed,4)&&!LessonProgress.CanRecover(missed,6)&&LessonProgress.CanRecover(missed,2),"Find earlier Sunday answer and exclude acknowledgments");
+            var hint=new Lesson{Grade=5,Subject="英语",Mode=Ai.Modes[0],Target=1,TaskText="Which day?",Turns=missed.Turns.Take(2).ToList()};
+            OK(!Conversation.Counts(hint,"我知道了。",new Markers{attempt="我知道了",correct=true})&&!Conversation.Counts(hint,"好的",new Markers{attempt="好的",correct=true}),"Never credit acknowledgments marked by the model");
+            OK(Conversation.Counts(hint,"Sunday.",new Markers{attempt="sunday",correct=true}),"Tolerate punctuation and case in actual answers");
+            LessonProgress.Recover(missed,2);
+            OK(missed.Answers()==1&&!LessonProgress.CanRecover(missed,2)&&Learning.Request(d,missed,null,true)[0].content.Contains("Sunday"),"Confirm earlier attempt once and include evidence in summary");
+            var notesOnly=new Lesson{Grade=5,Subject="数学",Mode=Ai.Modes[0],Unscored=true,Turns=new List<Turn>{new Turn("user","求解释"),new Turn("assistant","例子")}};
+            await Learning.Finish(d,notesOnly,CancellationToken.None);
+            OK(notesOnly.Answers()==0&&notesOnly.Summary.points.All(x=>x.status=="待验证"),"Explanation-only report leaves knowledge unverified");
+            var self=new Lesson{Grade=5,Subject="数学",Mode=Ai.Modes[0]};
+            Conversation.Commit(d,self,"我对通分不熟，帮我总结",new Reply{Model="mock",Text="先找到公分母。\n[[META]]{\"focus\":[{\"name\":\"通分\",\"note\":\"先求公分母\"},{\"name\":\"无关内容\",\"note\":\"忽略\"}]}"});
+            OK(self.Answers()==0&&d.Focuses.Count==1&&Learning.Notes(d,"数学").First().name=="通分","Self report goes to notes before any answer");
+            OK(!StudyFocus.Request("请不要记录我不熟的题")&&!StudyFocus.Request("如果我不熟可以总结吗")&&StudyFocus.Context(d,new Lesson{Grade=5,Subject="英语"})==""&&StudyFocus.Context(d,new Lesson{Grade=6,Subject="数学"})=="","Subject, opt-out and grade isolation");
+            StudyFocus.Put(d,5,"数学"," 通分 ","举一例");
+            OK(d.Focuses.Count==1&&StudyFocus.Context(d,self).Contains("通分"),"Repeated focus updates in place");
+            Go(3);Check.Picture(root,"focus-notes");
+            var daily=DailyGoal.Get(d,"数学");daily.Minutes=28;daily.Aim="能向同学解释通分";daily.Toggle(0);daily.SaveTo(d);
+            OK(daily.Topics(d).First()=="通分"&&daily.Split().Sum()==28&&DailyGoal.Get(d,"数学").DoneToday(0),"Daily goal fits available time and includes self assessment");
+            OK(Learning.Request(d,self,"测一下",false)[0].content.Contains(daily.Aim)&&DailyGoal.Get(d,"英语").Aim=="","Goal enters only matching subject");
+            var target=Field("草稿",1000);InsertQuestion(target,"求公分母");
+            OK(target.Text.StartsWith("草稿")&&target.Text.Contains("求公分母"),"Quote is appended to original draft");
+            Go(2);Check.Picture(root,"today-agenda");
+            d.Focuses[0].Paused=true;
+            OK(StudyFocus.Context(d,self)=="","Paused topics leave the active study prompt");
+            var card=new StudyCard{Subject="数学",Grade=5,Question="原题",Solution="原解",Topic="通分",Tries=3,Hits=2,Due="2030-01-01"};
+            d.Cards.Add(card);
+            var thread=new ReviewThread{Problem="新变式",Response="这次回答",Feedback="漏掉系数",Variant=true};
+            await thread.Ask(d,card,"为什么？",CancellationToken.None);
+            await thread.Ask(d,card,"能举例吗？",CancellationToken.None);
+            var msgs=thread.Prompt(d,card,"然后呢？");
+            OK(card.Tries==3&&card.Hits==2&&card.Due=="2030-01-01"&&thread.Pairs.Count==2&&msgs[1].content.Contains("新变式")&&msgs[1].content.Contains("这次回答")&&msgs[1].content.Contains("漏掉系数")&&msgs.Any(t=>t.content=="为什么？"),"Follow-up has variant context and preserves scheduling");
+            try{await thread.Ask(d,card,"取消",new CancellationToken(true));}catch(OperationCanceledException){}
+            OK(thread.Pairs.Count==2,"Canceled follow-up does not append");
+            var fake=new Sheet{Window=this};
+            Check.Picture(ReviewQuestions(fake,card,thread),"followup",620,520);
+            var x=new CustomExam{Id=100042,Name="A项目",Scope="集合和函数",Areas=new[]{"基础","综合"},Links="https://example.org/topics"};
+            d.CustomExams.Add(x);
+            OK(CustomExam.Valid(x)&&Learning.Subjects(x.Id).Length==2&&Learning.Scope(x.Id).Contains(x.Scope),"Custom project has its own areas and scope");
+            OK(!ExamSources.Allowed("https://127.0.0.1/path")&&!ExamSources.Allowed("file:///C:/test")&&!ExamSources.Public(IPAddress.Parse("10.0.0.1"))&&ExamSources.Public(IPAddress.Parse("1.1.1.1")),"Public source address checks");
+            OK(ExamSources.Notice("アクセスを一時停止しております")&&ExamSources.Notice("Service temporarily unavailable")&&!ExamSources.Notice("Public sample questions"),"Filter notice pages before exam sourcing");
+            OK(!CustomExam.Valid(new CustomExam{Id=100200,Name="重复科目",Areas=new[]{"试题","试题"},Scope="test"}),"Reject duplicate subject names");
+            var results=ExamSources.Parse("<rss><channel><item><title>A项目</title><link>https://example.org/a</link><description>公开测试</description></item><item><title>无关</title><link>https://example.org/b</link></item></channel></rss>",x,"");
+            OK(results.Count()==1,"Search result relevance filter");
+            ChangeDirection(x.Id,new List<int>{x.Id});
+            OK(data.Grade==x.Id&&Learning.SelectedProjects(data).Contains(x.Id),"Select a custom project without renumbering existing ones");
+            EditDirection();Check.Picture(root,"custom-select");
+            Go(6);Check.Picture(root,"custom-exam");
+            var paper1=new Paper{Grade=x.Id,Subject="基础",Size=10,Research="已确认的资料片段",Time=Store.Now()};
+            var log=PromptBook.Enabled(d);
+            await Exams.Generate(d,paper1,CancellationToken.None);
+            OK(paper1.Items.Count==10&&paper1.Items.All(i=>i.subject=="基础")&&log.Traces.Any(t=>t.Messages.Contains(x.Scope)&&t.Messages.Contains(paper1.Research)),"Custom scope and approved excerpt reach the exam request");
+            d.Papers.Clear();d.Papers.Add(paper1);d.Chats.Clear();
+            var path=Path.Combine(Store.Root,"focus-test.study");
+            Store.Export(path,d);
+            var pack=StudyPack.Read(path);
+            OK(pack.Focuses.Count==1&&pack.Cards.Single().Followup.Pairs.Count==2&&pack.CustomExams.Single().Links==""&&!File.ReadAllText(path).Contains("已确认的资料片段"),"Learning pack retains focus, follow-up and scope without raw web excerpt");
+        }finally{
+            data=before;Lab.Current.Delay=oldDelay;current=null;paper=null;subject=examSubject="数学";projectDraft.Clear();filter="";special=confirming=false;choice=0;
+            Store.Write(before);Go(14);
+        }
+        OK(Learning.Custom(100042)==null,"Switching profiles removes custom project bindings");
     }
     async Task CheckExtensions(){
         void Ok(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine("OK "+name);}
@@ -369,6 +450,12 @@ partial class Study{
                 data=test;Page(0,"home");
                 Require(Has(homes[index])&&Has(titles[index])&&Has("数学")&&Has(Lang.Get("英语")),"home and unmodified nickname "+id);
                 Page(5,"settings");
+                var labelsToCheck=new[]{"核对本段作答","标记不熟","发送追问","自建项目","今日安排","追问选中内容"};
+                var localized=new[]{labelsToCheck,
+                    new[]{"核對本段作答","標記不熟","傳送追問","自訂專案","今日安排","追問所選內容"},
+                    new[]{"Check answers","Needs practice","Ask a follow-up","Custom project","Today’s plan","Ask about selection"},
+                    new[]{"この授業の回答を確認","苦手を記録","追加で質問","カスタム試験","今日の予定","選択部分を質問"}};
+                Require(labelsToCheck.Select(Lang.Get).SequenceEqual(localized[index]),"new study controls translated "+id);
                 Require(Has(Lang.Get("界面语言"))&&Has(Lang.Names[index]),"language selector "+id);
                 apiInput.Password="test-only";
                 ChangeLanguage(Lang.Names[(index+1)%4]);
@@ -712,7 +799,8 @@ partial class Study{
         Click("英语跟读");await Wait();Check.Picture(root,"voice");
         Check.Picture(root,"voice-small",886,580);
         Expect(page==1&&readingPane&&current==englishLesson,"Reading embedded in current classroom");
-        if(Directory.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Speech","Runtime")))
+        Expect(Find<TextBlock>(root).Any(t=>t.Text==Lang.Get("组件管理")),"Speech component manager available in reading practice");
+        if(SpeechPackages.Missing(SpeechPackages.Root,new VoiceConfig()).Length==0)
             Expect(Find<TextBlock>(root).Any(x=>x.Text.Contains("ˈriːdɪŋ")),"IPA appears before first recording");
         Click("下一句");await Wait();Check.Picture(root,"voice-next");
         Click("课堂问答");Check.Picture(root,"english-back");
@@ -742,11 +830,38 @@ partial class Study{
         current.Turns.Remove(example);
         Expect(data.Voice.Mode=="本地检测"&&mic==null,"Local pronunciation default with microphone off");
         Expect(SpeechEngine.TranscriptionUrl("https://example.com/v1").AbsolutePath=="/v1/audio/transcriptions","Cloud speech uses dedicated transcription route");
+        Expect(SpeechPackages.Assets().Count==19,"Embedded speech manifest includes models, packages and Python");
+        var dayCard=new StudyCard{Word=true,Question="Sunday",IPA="/ sunday /"};
+        Expect(LearnerIpa.Display(dayCard,new VoiceConfig())=="/ˈsʌn.deɪ/"&&dayCard.IPA=="/ sunday /","Sunday syllable boundary with no mutation of saved card");
+        dayCard.IpaReviewed=true;dayCard.IPA="/ˈsʌndi/";
+        Expect(LearnerIpa.Display(dayCard,new VoiceConfig())==dayCard.IPA,"Keep reviewed pronunciation");
+        Expect(LearnerIpa.Filter("Sunday","/ sunday /")==""&&LearnerIpa.Filter("pen","/pen/")=="/pen/","Filter obvious spelling placeholders but retain valid IPA");
+        var guide=new SpeechEngine.Result{ipa="bad",words=new[]{new SpeechEngine.Word{word="Tuesday",ipa="bad"}}};
+        LearnerIpa.Apply(guide,"Tuesday!",new VoiceConfig{Voice="bf_emma"});
+        Expect(guide.ipa=="/ˈtjuːz.deɪ/"&&guide.words[0].ipa==guide.ipa&&LearnerIpa.Lookup("tuesday",new VoiceConfig())=="/ˈtuːz.deɪ/","Consistent isolated guide and word tiles by accent");
+        var missingDir=Path.Combine(Store.Root,"missing-speech");
+        using(var cts=new CancellationTokenSource()){
+            bool badPackage=false,stoppedInstall=false;
+            try{await SpeechPackages.Install(missingDir,new Progress<string>(),cts.Token,(asset,path,token,report)=>{File.WriteAllText(path,"bad");return Task.CompletedTask;});}
+            catch(InvalidDataException){badPackage=true;}
+            Expect(badPackage&&!Directory.EnumerateFileSystemEntries(missingDir).Any(),"Invalid download does not change speech files");
+            try{await SpeechPackages.Install(missingDir,new Progress<string>(),cts.Token,(asset,path,token,report)=>{cts.Cancel();return Task.CompletedTask;});}
+            catch(OperationCanceledException){stoppedInstall=true;}
+            Expect(stoppedInstall&&!Directory.EnumerateFileSystemEntries(missingDir).Any(),"Canceled installation leaves no partial files");
+        }
+        var missing=SpeechPackages.Missing(missingDir,new VoiceConfig());
+        Expect(missing.Contains("voice.py")&&missing.Contains("Python 3.12")&&missing.Contains("ONNX Runtime"),"Actionable missing component list");
+        Expect(!SpeechPackages.Missing(missingDir,new VoiceConfig(),true,false,false).Contains(Lang.Get("朗读模型或音色")),"IPA works without TTS weights");
+        Expect(StudyUpdates.Latest("[{\"tag_name\":\"v1.0.0-beta.2\"},{\"tag_name\":\"v1.0.0-beta.3\"}]")==null,"No update for same or older beta");
+        Expect(StudyUpdates.Latest("[{\"tag_name\":\"v1.0.0-beta.10\"},{\"tag_name\":\"v1.0.0-beta.4\"},{\"tag_name\":\"v9.0.0\",\"draft\":true}]")=="v1.0.0-beta.10","Numeric beta order and draft filtering");
+        Expect(StudyUpdates.Latest("[{\"tag_name\":\"v1.0.0\"},{\"tag_name\":\"v1.0.0-beta.10\"},{\"tag_name\":\"v3.0.0/evil\"}]")=="v1.0.0","Stable beats beta, ignore malformed tags");
+        Expect(Store.UpdateDay()=="","No automatic release requests by default");
+        Store.UpdateDay("enabled");Expect(Store.UpdateDay()=="enabled","Opt-in update setting round trip");Store.UpdateDay("");
         var localProfile=new Profile{Name="本地",Url="http://127.0.0.1:11434/v1",Model="local-test"};
         var cloudProfile=new Profile{Name="云端",Url="https://example.com/v1",Model="cloud-test",Key="test-key"};
         CommitEndpoint(cloudProfile,"cloud-test");CommitEndpoint(localProfile,"local-test");
         Expect(data.Api().Key==""&&data.OtherEndpoint==cloudProfile&&Store.Read().OtherEndpoint.Key=="test-key","Cloud credential retained separately from local endpoint");
-        if(Directory.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Speech","Runtime"))){
+        if(SpeechPackages.Missing(SpeechPackages.Root,new VoiceConfig()).Length==0){
             var spoken=await SpeechEngine.Local(data.Voice,"Good morning. I like reading books.",null,CancellationToken.None);
             var british=await SpeechEngine.Local(new VoiceConfig{Voice="bf_emma"},"Go home.",null,CancellationToken.None,true);
             Expect(british.ipa.Contains("əʊ")&&british.words.Length==2,"British word and sentence IPA");

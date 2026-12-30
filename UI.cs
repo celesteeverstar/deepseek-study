@@ -16,7 +16,11 @@ using V=System.Windows.VerticalAlignment;
 
 partial class Study:Window {
     const string ink="202952",muted="647296",blue="3E5ED8",light="EAF0FF",edge="DEE5F5",white="FFFFFF",warn="AB5326";
-    Data data;
+    Data activeData;
+    Data data {
+        get=>activeData;
+        set{activeData=value;Learning.Bind(value?.CustomExams);}
+    }
     public Grid root=new Grid();
     Grid body;
     int page;
@@ -28,7 +32,7 @@ partial class Study:Window {
     static readonly string[] labels={"今天","提问与练习","学习计划","知识笔记","学习记录","设置","考试","随便聊聊","个人记忆","首次设置","数据切换 · 本地","切换学习方向","复习与分析","学习工具","开发者模式"};
     public Study(Data d){
         data=d;Title=Lang.Get("deepseek伴学 · 测试版");
-        foreach(var c in data.Chats.Where(x=>x.Closing&&x.Attempts==0))c.Closing=false;
+        foreach(var c in data.Chats.Where(x=>x.Closing&&x.Attempts==0&&!x.Unscored))c.Closing=false;
         Width=Math.Min(1136,SystemParameters.WorkArea.Width);Height=Math.Min(784,SystemParameters.WorkArea.Height);
         MinWidth=Math.Min(886,SystemParameters.WorkArea.Width);MinHeight=Math.Min(580,SystemParameters.WorkArea.Height);
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
@@ -48,7 +52,8 @@ partial class Study:Window {
         Activated+=(s,e)=>RefreshCalendar();
         calendarTimer.Start();
         answerTimer.Tick+=(s,e)=>FlushAnswers();
-        Closing+=(s,e)=>{FlushAnswers();StopVoice();calendarTimer.Stop();pending?.Cancel();};
+        ContentRendered+=StartupCheck;
+        Closing+=(s,e)=>{updateStop.Cancel();FlushAnswers();StopVoice();calendarTimer.Stop();pending?.Cancel();};
         Go(0);
     }
     static readonly ControlTemplate template=(ControlTemplate)XamlReader.Parse(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>
@@ -201,7 +206,7 @@ partial class Study:Window {
         var dot=Card(null,ok?"26B588":"E6A243",0,5,null);dot.Width=dot.Height=8;
         var status=Btn(Row(dot,M(Short((api==null?"":Lang.Get("模型")+"  ")+model,13,ink,false,190),8),M(Icon(6,muted,14),7)),()=>Go(5),white,11,7,edge);
         status.ToolTip=api==null?Lang.Get("点击检测连接"):api.Name+"  "+Lang.Get("·  配置模型")+" "+api.Model+(ok?"  "+Lang.Get("·  最近使用")+" "+reported:"  "+Lang.Get("·  尚未确认连接"));
-        var grade=Btn(Row(Short(data.BaseGrade==0?Lang.Get("未选年级"):Lang.Get(Learning.Grades[data.Grade-1]),13,blue,true,148),M(Icon(8,blue,14),6)),EditDirection,light,10,7);
+        var grade=Btn(Row(Short(data.BaseGrade==0?Lang.Get("未选年级"):Lang.Get(Learning.NameOf(data.Grade)),13,blue,true,148),M(Icon(8,blue,14),6)),EditDirection,light,10,7);
         grade.ToolTip=Lang.Get("切换年级、考试项目或目标等级");
         var tools=Row(status);
         if(page!=11&&!(page==9&&data.BaseGrade==0))tools.Children.Add(M(grade,10));
@@ -300,7 +305,7 @@ partial class Study:Window {
             active!=null?Lang.Get("上次已作答")+" "+Lang.Get(active.Progress())+" "+Lang.Get("题"):last!=null?last.Summary.next.topic:
             ready?Lang.Get("选一科，或者直接把题目发过来。"):Lang.Get("第一次用，请先输入 API 密钥。");
         bool reviewFirst=!ready&&last!=null;
-        if(reviewFirst){title=Lang.Get("继续学习");detail=Lang.Get(Learning.Grades[data.Grade-1])+"  ·  "+data.Owner;}
+        if(reviewFirst){title=Lang.Get("继续学习");detail=Lang.Get(Learning.NameOf(data.Grade))+"  ·  "+data.Owner;}
         var lead=Col(
             T(title,Lang.Index==2?23:27,ink,true),
             M(Short(detail,15,"445986",false,264),0,5,0,20),

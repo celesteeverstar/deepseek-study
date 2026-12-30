@@ -17,7 +17,7 @@ AppVersion={#Version}
 AppPublisher=天缘不死星
 AppPublisherURL=https://github.com/celesteeverstar/deepseek-study
 AppSupportURL=mailto:3123074100@qq.com
-VersionInfoVersion={#Version}.3
+VersionInfoVersion={#Version}.5
 DefaultDirName={localappdata}\Programs\DeepseekStudy
 PrivilegesRequired=lowest
 MinVersion=10.0
@@ -173,10 +173,10 @@ zh.StudyUnavailable=语音组件暂时不可用。
 tw.StudyUnavailable=語音組件暫時不可用。
 en.StudyUnavailable=Speech is unavailable.
 ja.StudyUnavailable=音声を利用できません。
-zh.StudyLater=主程序已安装。可稍后重跑安装器补装语音。
-tw.StudyLater=主程式已安裝。可稍後重跑安裝器補裝語音。
-en.StudyLater=The app is installed. Run setup later to add speech.
-ja.StudyLater=本体をインストールしました。後で再実行して音声を追加できます。
+zh.StudyLater=主程序已安装。可稍后在「设置 → 组件管理」补装语音。
+tw.StudyLater=主程式已安裝。可稍後在「設定 → 元件管理」補裝語音。
+en.StudyLater=The app is installed. Add speech later in Settings > Components.
+ja.StudyLater=本体をインストールしました。後で「設定 → コンポーネント管理」から音声を追加できます。
 zh.StudyFinish=点击「完成」打开 deepseek伴学。
 tw.StudyFinish=點選「完成」打開 deepseek伴学。
 en.StudyFinish=Click Finish to open deepseek伴学.
@@ -196,7 +196,7 @@ Source: "{#Payload}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\ARTWORK.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\GUIDE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\textbook.py"; DestDir: "{app}"; Components: pdf; Flags: ignoreversion
-Source: "{#Payload}\voice.py"; DestDir: "{app}"; Components: speech; Flags: ignoreversion; Check: SpeechReady
+Source: "{#Payload}\voice.py"; DestDir: "{app}"; Components: core; Flags: ignoreversion
 Source: "{#Runtime}\*"; DestDir: "{app}\Speech\Runtime"; Components: pdf or speech; Flags: ignoreversion; Check: RuntimeNeeded
 Source: "{#Runtime}\packages\*"; DestDir: "{app}\Speech\Runtime\packages"; Components: pdf; Flags: ignoreversion recursesubdirs
 #include "speech-files.iss"

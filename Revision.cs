@@ -11,7 +11,8 @@ public class StudyCard {
     public string Id=Guid.NewGuid().ToString("N"),Subject="",Question="",Response="",Solution="",Reason="",Topic="",Due="",Time="";
     public string Meaning="",Sample="",IPA="";
     public int Grade,Level,Tries,Hits;
-    public bool Word;
+    public ReviewThread Followup;
+    public bool Word,IpaReviewed;
     public string Annotation(Data d,bool display=false){
         if(Word||Id==null||Id.Length<34||Id[32]!='-'||!int.TryParse(Id.Substring(33),out int index)||index<0)return "";
         var p=d.Papers.FirstOrDefault(x=>x.Id==Id.Substring(0,32)&&x.Grade==Grade&&x.Result!=null);
@@ -70,7 +71,7 @@ partial class Study {
                 var status=Tag(card.Ready()?Lang.Get("待复习"):card.Due+" "+Lang.Get("再练"),card.Ready()?"FFF1E0":"E8F8F2",card.Ready()?warn:"127465");
                 var row=Col(Pair(Row(Tag(Lang.Get(card.Subject)),M(Short(card.Topic,13,muted,false,230),9)),status),
                     M(T(card.Question,17,ink,true),0,10));
-                if(card.Word)row.Children.Add(M(Latin(card.IPA,16,blue),0,3));
+                if(card.Word)row.Children.Add(M(Latin(LearnerIpa.Display(card,data.Voice),16,blue),0,3));
                 var detail=Col(T(card.Word?card.Meaning:Lang.Get("上次作答")+"   "+card.Response,15),
                     M(T(card.Word?card.Sample:Lang.Get("参考答案")+"   "+card.Solution,15,blue),0,7),M(T(card.Reason,14,muted),0,6));
                 var annotation=card.Annotation(data,display:true);
@@ -78,6 +79,8 @@ partial class Study {
                 row.Children.Add(M(new Expander{Header=card.Word?Lang.Get("释义与例句"):Lang.Get("查看解析"),Content=M(detail,12,9),Foreground=B(blue)},0,11));
                 var actions=Wrap(ActionBtn(card.Word?Lang.Get("听写"):Lang.Get("重做这题"),()=>Revisit(card,false)),
                     ActionBtn(card.Word?Lang.Get("听发音"):Lang.Get("错因与变式题"),()=>{if(card.Word)ListenWord(card.Question);else Revisit(card,true);},false));
+                if(card.Followup?.Pairs?.Count>0)actions.Children.Add(M(ActionBtn(Lang.Get("继续追问"),()=>ContinueQuestions(card),false),0,0,8,6));
+                if(card.Word)actions.Children.Add(M(ActionBtn(Lang.Get("核对音标"),()=>CheckWordIpa(card),false),0,0,8,6));
                 if(card.Word)actions.Children.Add(ActionBtn(Lang.Get("移除"),()=>{if(MessageBox.Show(this,Lang.Get("从单词本中移除这个词？"),Lang.Get("单词本"),MessageBoxButton.YesNo)==MessageBoxResult.Yes){data.Cards.Remove(card);Save();Draw();}},false));
                 row.Children.Add(M(Pair(actions,T(Lang.Format("复习 {0} 次   ·   答对 {1} 次",card.Tries,card.Hits),12,muted)),0,13));
                 p.Children.Add(M(Card(row),0,13));
@@ -126,12 +129,13 @@ partial class Study {
             var title=T(variant?Lang.Get("根据错题生成一道新题"):card.Word?Lang.Get("听发音，写出单词。"):question,18,ink,true);
             var text=Area("",1000,95);
             var output=T("",15,blue);
+            var follow=new StackPanel();
             Button grade=null;grade=ActionBtn(Lang.Get("提交答案"),()=>s.Run(async ct=>{
                 var input=text.Text.Trim();if(input=="")throw new InvalidOperationException(Lang.Get("请先作答。"));
                 bool right;string detail;
                 if(card.Word){
                     right=input.Equals(card.Question,StringComparison.OrdinalIgnoreCase);
-                    detail=card.Question+"   "+card.IPA+"\n"+card.Meaning+"\n"+card.Sample;
+                    detail=card.Question+"   "+LearnerIpa.Display(card,data.Voice)+"\n"+card.Meaning+"\n"+card.Sample;
                 }else{
                     var r=await ToolsAI.JsonCall(data,"复习批改",Learning.Scope(card.Grade)+PromptBook.Text(data,"复习 · 批改")+guidance,question+"\n参考："+(variant?"请自行求解":card.Solution)+context+"\n学生回答："+input,ct);
                     string v=r.Get("verdict");detail=r.Get("feedback");
@@ -140,6 +144,10 @@ partial class Study {
                 }
                 card.Rate(right);changed=true;Save();
                 output.Text=(right?Lang.Get("答对了"):Lang.Get("再巩固一下"))+"   "+Lang.Get("·   下次复习")+" "+card.Due+"\n"+detail;text.IsReadOnly=true;grade.IsEnabled=false;
+                var thread=new ReviewThread{Problem=ReviewThread.Clip(question,48000),Response=input,Feedback=ReviewThread.Clip(detail,12000),Variant=variant};
+                follow.Children.Clear();
+                follow.Children.Add(ReviewQuestions(s,card,thread));
+                _ = s.Window.Dispatcher.BeginInvoke(new Action(()=>{if(output.IsVisible){s.Content.UpdateLayout();output.BringIntoView();follow.BringIntoView();}}));
             }));
             text.TextChanged+=(a,b)=>grade.IsEnabled=!text.IsReadOnly&&!string.IsNullOrWhiteSpace(text.Text);
             grade.IsEnabled=false;
@@ -151,11 +159,11 @@ partial class Study {
                     var r=await ToolsAI.JsonCall(data,"变式练习",Learning.Scope(card.Grade)+PromptBook.Text(data,"复习 · 变式")+guidance,card.Question+"\n作答 "+card.Response+"\n参考 "+card.Solution+" "+card.Reason+context,ct);
                     if(r.Get("question")==""||r.Get("cause")=="")throw new InvalidOperationException(Lang.Get("题目不完整，请重试。"));
                     question=r.Get("question");
-                    title.Text=Lang.Get("可能的错因")+"   "+r.Get("cause")+"\n\n"+question;text.IsReadOnly=false;text.IsEnabled=true;text.Clear();output.Text="";
+                    title.Text=Lang.Get("可能的错因")+"   "+r.Get("cause")+"\n\n"+question;text.IsReadOnly=false;text.IsEnabled=true;text.Clear();output.Text="";follow.Children.Clear();
                 }));
                 text.IsEnabled=false;s.Add(create);
             }
-            s.Add(text,grade,output);
+            s.Add(text,grade,output,follow);
         });
         StopSound();if(changed)Draw();
     }

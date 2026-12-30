@@ -45,7 +45,7 @@ partial class Study {
         mail.ToolTip=Lang.Get("点击复制反馈邮箱");
         var contact=new WrapPanel();
         contact.Children.Add(M(link,0,0,18));contact.Children.Add(mail);
-        return Card(Col(Pair(identity,Row(hint,M(badge,10))),M(contact,0,8)),light,15,14,null);
+        return Card(Col(Pair(identity,Row(hint,M(badge,10))),M(contact,0,8),M(UpdatesRow(),0,9)),light,15,14,null);
     }
     void WarnBeforeLab(Button badge){
         var shade=new Grid{Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(145,9,18,40))};
@@ -96,7 +96,7 @@ partial class Study {
             verified=lastVerified;reported=lastReported;recentTest=lastTest;current=lesson;paper=exam;
             serviceUrl=lastService;serviceModel=lastServiceModel;breakOwner=data.Owner;activeMinutes=minutes;
         };
-        var example=Lab.NewUser(data.Pref.Dark,data.Grade>0?data.Grade:5);
+        var example=Lab.NewUser(data.Pref.Dark,data.Grade>0&&Learning.Custom(data.Grade)==null?data.Grade:5);
         Store.BeginLab(example);data=example;today=()=>Learning.BeijingNow().Date;
         Title=Lang.Get("deepseek伴学 · 开发者模式 · 临时数据");
         ClearLabState();Lab.Current.Log(Lang.Get("临时档案已创建，模拟接口已开启"));Go(14);

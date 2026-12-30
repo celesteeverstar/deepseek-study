@@ -54,7 +54,7 @@ partial class Study {
         using(var ms=new MemoryStream(bytes))
         using(var src=ms.AsRandomAccessStream())return await ReadBitmap(src);
     }
-    static async Task<string[]> BookPages(string file,CancellationToken ct,Action<string> progress){
+    internal static async Task<string[]> BookPages(string file,CancellationToken ct,Action<string> progress){
         if(new FileInfo(file).Length>100L*1024*1024)throw new InvalidOperationException(Lang.Get("单个文件不能超过 100 MB，请先拆分教材。"));
         if(!file.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase)){
             var text=File.ReadAllText(file);

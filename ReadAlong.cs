@@ -21,7 +21,7 @@ partial class Study {
     readonly List<(string text,string translation,string source)> linesToRead=new List<(string,string,string)>();
     internal static bool EnglishArea(int grade,string area){
         if(grade<=12)return area=="英语";
-        return Regex.IsMatch(Learning.Grades[grade-1],"英语|雅思|托福|PETS|剑桥");
+        return Regex.IsMatch(Learning.NameOf(grade),"英语|雅思|托福|PETS|剑桥");
     }
     static string[] EnglishLines(string reply){
         return Regex.Matches(reply??"",@"[a-zA-Z]+(?:['’-][a-zA-Z]+)*(?:[ ,\t]+[a-zA-Z]+(?:['’-][a-zA-Z]+)*)*[.?!]?")
@@ -277,7 +277,7 @@ partial class Study {
             await Run(async token=>{
                 var g=await SpeechEngine.Local(cfg,entry.text,null,token,guide:true);
                 token.ThrowIfCancellationRequested();
-                ipa.Text=g.ipa;
+                ipa.Text=g.ipa;Info(Lang.Get("先听示范，再录下自己的声音。"));
                 foreach(var w in g.words){
                     var title=Row(Latin(w.word,17,ink,true),M(Icon(18,blue,14),8));
                     title.HorizontalAlignment=H.Center;
@@ -339,6 +339,8 @@ partial class Study {
         void Toggle(){
             if(mic!=null){Finish();return;}
             if(pending!=null)return;
+            try{if(!cfg.Remote())SpeechPackages.Require(SpeechPackages.Root,cfg,false,false,true);}
+            catch(InvalidOperationException ex){Info(ex.Message,true);return;}
             StopSound();
             try{
                 mic=new Microphone();capture=null;feedback.Children.Clear();transcript.Visibility=Visibility.Collapsed;
@@ -368,8 +370,17 @@ partial class Study {
         analyse=VoiceButton(Lang.Get("检测发音"),21,Assess);
         var controls=new WrapPanel();
         foreach(var b in new[]{listen,speed,record,replay,analyse})controls.Children.Add(M(b,0,0,9,5));
+        var manage=ActionBtn(Lang.Get("组件管理"),()=>{
+            if(pending!=null||mic!=null)return;
+            StopSound();
+            if(Components()){
+                Info(Lang.Get("音标、朗读和发音评测均已通过。"));
+                if(wordButtons.Count==0){wordWrap.Children.Clear();ShowIPA();}
+            }
+        },false);
+        controls.Children.Add(M(manage,0,0,9,5));
         var tools=Card(Col(controls,M(Pair(message,cancel),2,5),M(bar,0,5),transcript),white,15);
-        var tips=Col(T(Lang.Get("ˈ 放在重读音节前，ˌ 表示次重音，ː 表示前面的音要读长一些。"),14,ink),
+        var tips=Col(T(Lang.Get("ˈ 表示主重音，ˌ 表示次重音，. 表示音节分界，ː 表示长音。"),14,ink),
             M(T(Lang.Get("例如 reading /ˈriːdɪŋ/，重读前半部分。整句可能有弱读或连读，和单独读一个词时稍有不同。"),14,muted),0,5));
         var help=new Expander{Header=Lang.Get("音标怎么看？"),Content=M(tips,20,6,0,8),Foreground=B(blue)};
         var panel=Col(visual,M(tools,0,12),M(wordsCard,0,12),feedback,M(help,0,13),

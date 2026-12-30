@@ -14,7 +14,7 @@ using System.Windows;
 
 [assembly:System.Reflection.AssemblyTitle("deepseek伴学")]
 [assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.0.0.3")]
+[assembly:System.Reflection.AssemblyFileVersion("1.0.0.5")]
 [assembly:System.Reflection.AssemblyInformationalVersion("1.0.0")]
 [assembly:System.Reflection.AssemblyCompany("天缘不死星")]
 [assembly:System.Reflection.AssemblyProduct("deepseek伴学")]
@@ -56,6 +56,8 @@ public class Lesson {
     public Report Summary;
     public bool Closing,FromPaper;
     public int Attempts;
+    public int TaskTurn=-1,ConfirmedTurn=-1;
+    public bool Unscored;
     public string TaskText="";
     public bool Social()=>Subject=="随便聊聊";
     public string Title()=>Summary?.topic??Turns.FirstOrDefault()?.content??"新课堂";

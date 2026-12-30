@@ -93,7 +93,7 @@ static class SpeechEngine {
     public static async Task<Result> Local(VoiceConfig cfg,string text,byte[] samples,CancellationToken stop,bool guide=false,double speed=1,bool probe=false){
         string root=AppDomain.CurrentDomain.BaseDirectory;
         string py=FilePath.Combine(root,@"Speech\Runtime\python.exe");
-        if(!File.Exists(py)||!File.Exists(FilePath.Combine(root,"voice.py")))throw new InvalidOperationException(Lang.Get("请重新运行安装器，勾选「本地英语朗读与跟读评测」。免安装版请在程序目录运行 setup-speech.ps1 并保留 voice.py。"));
+        SpeechPackages.Require(root,cfg,guide,!guide&&samples==null,samples!=null||(probe&&!cfg.Remote()));
         string model=samples==null?cfg.Tts:cfg.Detector;
         var input=Json().Serialize(new{action=probe?"probe":guide?"guide":samples==null?"speak":"assess",text,model,voice=cfg.Voice,speed,audio=samples==null?"":Convert.ToBase64String(samples),detector=probe?cfg.Detector:null,remote=cfg.Remote()});
         using(var p=new Process{StartInfo=new ProcessStartInfo(py,"-B -X utf8 voice.py"){
@@ -110,7 +110,11 @@ static class SpeechEngine {
                 var output=await stdout;await stderr;timeout.Token.ThrowIfCancellationRequested();
                 var r=Json().Deserialize<Result>(output);
                 if(r==null||string.IsNullOrWhiteSpace(r.audio??r.result??r.ipa??r.error))throw new InvalidOperationException(Lang.Get("语音引擎未返回结果，请检查运行库和模型。"));
-                if(!string.IsNullOrEmpty(r.error))throw new InvalidOperationException(r.error);
+                if(!string.IsNullOrEmpty(r.error)){
+                    if(r.error.StartsWith("本地语音文件不完整"))throw new InvalidOperationException(Lang.Get("语音文件无法加载。请在「组件管理」中修复，并检查自定义模型路径。"));
+                    throw new InvalidOperationException(r.error);
+                }
+                if(guide)LearnerIpa.Apply(r,text,cfg);
                 return r;
             }
         }
@@ -154,7 +158,7 @@ partial class Study {
     }
     Border VoicePanel(){
         return Card(Pair(Col(T(Lang.Get("英语语音"),17,ink,true),M(Short(data.Voice.Info(),13,muted,false,320),0,7)),
-            ActionBtn(Lang.Get("语音模型"),VoiceSettings,false)));
+            Wrap(ActionBtn(Lang.Get("组件管理"),()=>Components(),false),ActionBtn(Lang.Get("语音模型"),VoiceSettings,false))));
     }
     void VoiceSettings(){
         if(pending!=null||mic!=null)return;

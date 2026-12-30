@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $version = '1.0.0'
-$tag = "deepseek-study-v$version-beta.2"
+$tag = "deepseek-study-v$version-beta.4"
 $signArgs = @()
 if ($SigningThumbprint) {
     if (!$SignToolPath) { throw 'Specify the Windows SDK signtool.exe path with -SignToolPath' }
@@ -40,7 +40,7 @@ $files = $common + @(
     'Lang.cs','Art.cs','Chat.cs','Check.cs','ControlCenter.cs','Core.cs','Developer.cs','Diagnostics.cs','English.cs',
     'Exams.cs','Lab.cs','Learning.cs','Local.cs','LocalLibrary.cs','Materials.cs','MathBoard.cs',
     'Models.cs','Preferences.cs','PromptBook.cs','ReadAlong.cs','Recall.cs','Revision.cs',
-    'Services.cs','Speech.cs','Transfer.cs','Tutor.cs','UI.cs'
+    'Services.cs','Maintenance.cs','SpeechPackages.cs','LearnerIpa.cs','StudyFocus.cs','ReviewQuestions.cs','StudyDialog.cs','LessonProgress.cs','DailyGoal.cs','CustomExam.cs','ExamSources.cs','Speech.cs','Transfer.cs','Tutor.cs','UI.cs'
 )
 foreach ($file in $files) {
     $destination = Join-Path $source $file
@@ -71,7 +71,13 @@ if ($Test) { & $build -Test -PublicBuild }
 $exe = Join-Path $source ('deepseek' + [char]0x4F34 + [char]0x5B66 + '.exe')
 if ((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $version) { throw 'Version mismatch' }
 $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe))
-if (Compare-Object $art $assembly.GetManifestResourceNames() -CaseSensitive) { throw 'Artwork manifest mismatch' }
+if (Compare-Object ($art + @('voice.py','speech-files.iss')) $assembly.GetManifestResourceNames() -CaseSensitive) { throw 'Artwork manifest mismatch' }
+foreach ($name in @('voice.py','speech-files.iss')) {
+    $stream = $assembly.GetManifestResourceStream($name)
+    try {
+        if ((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash -LiteralPath (Join-Path $source $name)).Hash) { throw "Component resource mismatch: $name" }
+    } finally { $stream.Dispose() }
+}
 foreach ($name in $art) {
     $stream = $assembly.GetManifestResourceStream($name)
     try {

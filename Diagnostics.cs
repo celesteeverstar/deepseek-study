@@ -104,16 +104,12 @@ partial class Study {
                     catch{Status(ocr,Lang.Get("无法启动识别引擎，请检查 Windows 语言组件。"),false);}
                     bool hasVc=RuntimeAvailable();
                     Status(vc,hasVc?Lang.Get("已找到语音所需的运行库文件。"):Lang.Get("缺少运行库。请安装微软 x64 运行库后复查。"),hasVc);
-                    var rootDir=AppDomain.CurrentDomain.BaseDirectory;
-                    if(!Disk.Exists(System.IO.Path.Combine(rootDir,"voice.py"))||!Disk.Exists(System.IO.Path.Combine(rootDir,@"Speech\Runtime\python.exe"))){
-                        Status(voice,Lang.Get("未安装可选语音。重新运行安装器并勾选英语朗读与跟读评测。"),false);return;
-                    }
                     voice.Text=Lang.Get("正在加载模型并测试合成…");
                     try{var r=await SpeechEngine.Local(data.Voice,"Hello",null,ct,probe:true);Status(voice,r.result,true);}
-                    catch(Exception){ct.ThrowIfCancellationRequested();Status(voice,Lang.Get("未通过。检查运行库、自定义模型路径，或重跑安装器补装语音。"),false);}
+                    catch(Exception ex){ct.ThrowIfCancellationRequested();Status(voice,ex is InvalidOperationException?ex.Message:Lang.Get("语音文件无法加载。请在「组件管理」中修复，并检查自定义模型路径。"),false);}
                 });
             }
-            s.Add(Wrap(ActionBtn(Lang.Get("重新检查本机"),Refresh),ActionBtn(Lang.Get("获取安装器"),()=>Open("https://github.com/celesteeverstar/deepseek-study/releases"),false),
+            s.Add(Wrap(ActionBtn(Lang.Get("重新检查本机"),Refresh),ActionBtn(Lang.Get("组件管理"),()=>{s.Close();Components();},false),
                 ActionBtn(Lang.Get("返回设置"),()=>s.Close(),false)));
             s.Window.Loaded+=(sender,args)=>Refresh();
         },704,710);

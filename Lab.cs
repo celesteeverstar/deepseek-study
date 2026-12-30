@@ -73,6 +73,8 @@ sealed class Lab {
             case "词典":return json.Serialize(new{meaning="示例释义",example="I like reading books. 我喜欢读书。"});
             case "口语":case "听力":return json.Serialize(new{en="I have two books. How many do you have?",zh="我有两本书。你有几本？",question="说话人有几本书？",answer="2",feedback="测试模式下使用固定例句。"});
             case "听力评分":case "复习批改":return json.Serialize(new{verdict=input.EndsWith("2")?"正确":"错误",feedback="模拟评分，答案为 2 时通过。"});
+            case "薄弱点总结":return "【模拟总结】先说清概念，再看例子。用自己的话解释每一步，最后换一个例子自检。";
+            case "复习追问":return "【模拟追问】先核对题目条件，再检查你提到的这一步。你问的是："+input;
             case "变式练习":return json.Serialize(new{cause="模拟错因",question="1 + 1 等于多少？"});
             case "调试":return "【本地模拟】收到测试消息。\n"+input;
             default:return "OK";

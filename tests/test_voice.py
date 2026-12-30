@@ -28,3 +28,10 @@ class VoiceLogTest(unittest.TestCase):
                                     env=dict(os.environ, LOCALAPPDATA=root), capture_output=True, check=True)
             self.assertIn("ModuleNotFoundError", json.loads(result.stdout)["error"])
             self.assertTrue((Path(root) / "SproutStudy/logs/voice.log").is_file())
+
+
+    def test_display_stress(self):
+        self.assertEqual(voice.display_ipa("kəmpjˈuːtə"), "/kəmˈpjuːtə/")
+        self.assertEqual(voice.display_ipa("kəmpjˈuːɾɚ"), "/kəmˈpjuːɾɚ/")
+        self.assertEqual(voice.display_ipa("ɹˈiːdɪŋ"), "/ˈriːdɪŋ/")
+        self.assertEqual(voice.display_ipa("skˈuːl"), "/skuːl/")

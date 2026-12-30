@@ -60,7 +60,7 @@ def display_ipa(raw):
             return re.sub("[ˈˌ]", "", part)
         # eSpeak marks the vowel nucleus. Put initial stress before the onset.
         part = re.sub(r"^([^" + vowels + r"ˈˌ]+)([ˈˌ])", r"\2\1", part)
-        return re.sub(r"(tʃ|dʒ|[bdfɡhklmnprstvwzʃθðʒj])([ˈˌ])", r"\2\1", part)
+        return re.sub(r"(tʃ|dʒ|s[ptk]r|[pbkfɡ]l|[pbtfdɡkθ]r|[pbkmfv]j|[skɡ]w|s[ptk]|[bdfɡhklmnprstvwzʃθðʒj])([ˈˌ])", r"\2\1", part)
     return "/" + " ".join(stress(w) for w in raw.strip(".,!?;: ").split()) + "/"
 
 

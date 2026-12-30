@@ -96,7 +96,7 @@ static partial class Store {
         Write(d);
         var bytes=Encoding.UTF8.GetBytes(Json().Serialize(new StudyPack{
             Format="study-v1",Owner=d.Owner,Grade=d.Grade,Chats=d.Chats,Papers=d.Papers,Memories=d.Memories,
-            Cards=d.Cards,Readings=d.Readings
+            Cards=d.Cards,Readings=d.Readings,Focuses=d.Focuses,CustomExams=d.CustomExams.Select(x=>new CustomExam{Id=x.Id,Name=x.Name,Scope=x.Scope,Areas=x.Areas,Online=false}).ToList()
         }));
         if(bytes.Length>StudyPack.MaxBytes)throw new IOException(Lang.Get("档案超过单个学习包大小限制。"));
         Atomic(path,bytes);
@@ -112,11 +112,13 @@ public class StudyPack {
     public List<Lesson> Chats;
     public List<Paper> Papers;
     public List<Memo> Memories;
+    public List<CustomExam> CustomExams=new List<CustomExam>();
+    public List<StudyFocus> Focuses=new List<StudyFocus>();
     public List<StudyCard> Cards=new List<StudyCard>();
     public List<SpeechPoint> Readings=new List<SpeechPoint>();
     static JavaScriptSerializer Json()=>new JavaScriptSerializer{MaxJsonLength=128000000,RecursionLimit=32};
     static void Require(bool ok){if(!ok)throw new FormatException();}
-    static bool Subject(int grade,string name)=>grade>=1&&grade<=Learning.Grades.Length&&Learning.Subjects(grade).Contains(name);
+    static bool Subject(int grade,string name)=>Learning.ValidGrade(grade)&&Learning.Subjects(grade).Contains(name);
     static bool Valid(string s,int n=2000)=>!string.IsNullOrWhiteSpace(s)&&s.Length<=n;
     static bool PlanOk(NextLesson n)=>n!=null&&Valid(n.topic)&&Valid(n.goal)&&Valid(n.why)&&Valid(n.question);
     public static StudyPack Read(string file){
@@ -124,14 +126,17 @@ public class StudyPack {
             using(var f=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
                 Require(f.Length>0&&f.Length<=MaxBytes);
                 var pack=Json().Deserialize<StudyPack>(new StreamReader(f,new UTF8Encoding(false,true)).ReadToEnd());
-                pack.Validate();
+                Require(pack.CustomExams!=null&&pack.CustomExams.All(CustomExam.Valid)&&pack.CustomExams.Select(x=>x.Id).Distinct().Count()==pack.CustomExams.Count);
+                foreach(var project in pack.CustomExams){project.Online=false;project.Links="";}
+                var old=Learning.Bind(pack.CustomExams);
+                try{pack.Validate();}finally{Learning.Bind(old);}
                 return pack;
             }
         }catch(IOException){throw;}
         catch(Exception){throw new InvalidOperationException(Lang.Get("学习包损坏、版本不支持或内容不完整，未载入任何数据。"));}
     }
     void Validate(){
-        Require(Format=="study-v1"&&Grade>=1&&Grade<=Learning.Grades.Length&&Chats!=null&&Papers!=null&&Memories!=null);
+        Require(Format=="study-v1"&&Learning.ValidGrade(Grade)&&Chats!=null&&Papers!=null&&Memories!=null);
         var ids=new HashSet<string>();
         foreach(var c in Chats){
             Require(Guid.TryParseExact(c.Id,"N",out _)&&ids.Add(c.Id)&&Subject(c.Grade,c.Subject)&&Valid(c.Time,32)&&
@@ -147,7 +152,8 @@ public class StudyPack {
             }
         }
         foreach(var p in Papers){
-            Require(Guid.TryParseExact(p.Id,"N",out _)&&ids.Add(p.Id)&&p.Grade>=1&&p.Grade<=Learning.Grades.Length&&Valid(p.Time,32));
+            Require(Guid.TryParseExact(p.Id,"N",out _)&&ids.Add(p.Id)&&Learning.ValidGrade(p.Grade)&&Valid(p.Time,32));
+            Require(p.PublicSources!=null&&p.PublicSources.Length<=18&&p.PublicSources.All(ExamSources.Allowed));
             Require(p.Initial?p.Subject=="基础测评"&&p.Size>=p.Areas().Length&&p.Size<=16:Subject(p.Grade,p.Subject)&&p.Size>=5&&p.Size<=30);
             Require(p.Items.Count<=p.Size&&(p.Items.Count==p.Size||p.Items.Count==0||!p.Initial&&p.Items.Count%5==0));
             foreach(var i in p.Items)Require(p.Areas().Contains(i.subject)&&Valid(i.topic,900)&&Valid(i.q,900)&&Valid(i.why,900)&&
@@ -156,9 +162,15 @@ public class StudyPack {
             if(p.Result!=null)Require(p.Locked&&Valid(p.Result.summary)&&p.Result.plans.Length==p.Areas().Length&&p.Result.plans.All(PlanOk));
         }
         foreach(var m in Memories)Require(Valid(m.Text,60)&&Valid(m.Time,32)&&new[]{"兴趣","习惯","偏好","性格","学习背景"}.Contains(m.Kind));
-        Require(Cards!=null&&Readings!=null&&Readings.Count<=300);
+        Require(Cards!=null&&Readings!=null&&Readings.Count<=300&&Focuses!=null);
+        foreach(var x in Focuses)Require(x!=null&&Subject(x.Grade,x.Subject)&&Valid(x.Name,120)&&x.Note!=null&&x.Note.Length<=1600&&Valid(x.Time,32));
+        foreach(var c in Cards.Where(x=>x.Followup!=null)){
+            var t=c.Followup;
+            Require(Valid(t.Problem,48000)&&Valid(t.Response,1000)&&Valid(t.Feedback,12000)&&Valid(t.Time,32)&&
+                t.Pairs!=null&&t.Pairs.Count>=1&&t.Pairs.Count<=10&&t.Pairs.All(p=>p!=null&&Valid(p.Question,1000)&&Valid(p.Answer,12000)));
+        }
         foreach(var c in Cards)Require(Subject(c.Grade,c.Subject)&&Valid(c.Id,128)&&Valid(c.Question,48000)&&c.Level>=0&&c.Level<=6&&c.Tries>=c.Hits&&c.Hits>=0&&c.Due!=null&&c.Due.Length<=10&&(!c.Word||Valid(c.Meaning,200)&&c.Question.Length<=60));
-        foreach(var r in Readings)Require(r.Grade>0&&r.Grade<=Learning.Grades.Length&&Valid(r.Text,230)&&Valid(r.Time,32)&&r.Score>=0&&r.Score<=100);
+        foreach(var r in Readings)Require(Learning.ValidGrade(r.Grade)&&Valid(r.Text,230)&&Valid(r.Time,32)&&r.Score>=0&&r.Score<=100);
     }
 
     static bool Prefix(Lesson a,Lesson b)=>a.Subject==b.Subject&&a.Grade==b.Grade&&a.Turns.Count<=b.Turns.Count&&
@@ -212,6 +224,9 @@ public class StudyPack {
     public void CheckOwner(Data local){
         if(!string.IsNullOrEmpty(Owner)&&!Store.SameName(local.Owner,Owner))
             throw new InvalidOperationException(Lang.Get("学习包的用户名与当前用户不同，请先切换到对应的本地用户。"));
+        if(CustomExams.Any(x=>!local.CustomExams.Any(y=>y.Id==x.Id&&x.Name==y.Name&&x.Areas.SequenceEqual(y.Areas))&&
+                (x.Id==Grade||Chats.Any(c=>c.Grade==x.Id)||Papers.Any(p=>p.Grade==x.Id)||Cards.Any(c=>c.Grade==x.Id)||Focuses.Any(c=>c.Grade==x.Id))))
+            throw new InvalidOperationException(Lang.Get("学习包包含不同的自建项目，请使用原档案或完整备份。"));
         if((Grade>12||local.Grade>12)&&Grade!=local.Grade)
             throw new InvalidOperationException(Lang.Get("学习方向不一致，请选择对应项目的本地用户。"));
     }
@@ -260,9 +275,20 @@ public class StudyPack {
         next.Diagnosed=local.Diagnosed||next.Papers.Any(p=>p.Initial&&p.Result!=null);
         var fresh=Memories.Where(m=>!local.Memories.Any(l=>l.Text==m.Text)).GroupBy(m=>m.Text).Select(g=>g.First()).ToList();
         bool extra=annotationsChanged;
+        foreach(var incoming in Focuses.OrderBy(x=>x.Time,StringComparer.Ordinal)){
+            var existing=StudyFocus.Find(next,incoming.Grade,incoming.Subject,incoming.Name);
+            if(existing!=null&&string.CompareOrdinal(existing.Time,incoming.Time)>=0)continue;
+            if(existing!=null)next.Focuses.Remove(existing);
+            next.Focuses.Insert(0,incoming);extra=true;
+        }
         foreach(var c in Cards){
             var existing=next.Cards.FirstOrDefault(x=>x.Id==c.Id||c.Word&&x.Word&&c.Grade==x.Grade&&x.Question.Equals(c.Question,StringComparison.OrdinalIgnoreCase));
             if(existing!=null){
+                if(existing.Id==c.Id){
+                    if(c.Followup!=null&&string.CompareOrdinal(c.Followup.Time,existing.Followup?.Time)>0){
+                        existing.Followup=c.Followup;extra=true;
+                    }else c.Followup=existing.Followup;
+                }
                 if(existing.Tries>=c.Tries)continue;
                 next.Cards.Remove(existing);
             }
@@ -303,7 +329,7 @@ public class StudyPack {
             bool Related(int id)=>id==grade||grade<=12&&id<=12;
             progress(Lang.Format("正在合并{0}学习进度  {1} / {2}",Lang.Get(sub),++step,changed.Count));
             var r=await Ask(PromptBook.Text(next,"合并 · 进度"),
-                new{subject=sub,grade=Learning.Grades[grade-1],current=Snapshot(local.Chats.Where(x=>Related(x.Grade)),sub),incoming=Snapshot(Chats.Where(x=>Related(x.Grade)),sub),
+                new{subject=sub,grade=Learning.NameOf(grade),current=Snapshot(local.Chats.Where(x=>Related(x.Grade)),sub),incoming=Snapshot(Chats.Where(x=>Related(x.Grade)),sub),
                     combinedExams=Scores(next.Papers.Where(x=>Related(x.Grade)),sub)});
             next.Update(new Lesson{Merged=true,Subject=sub,Grade=grade,Mode="进度合并",Model=r.Model,ReportModel=r.Model,Summary=Learning.Parse(r.Text)});
         }
@@ -351,7 +377,7 @@ partial class Study {
             try{
                 if(dialog.ShowDialog(this)!=true)return;
                 var pack=StudyPack.Read(dialog.FileName);pack.CheckOwner(data);
-                string notice=Lang.Format("请确认是同一位学习者的文件。\n\n文件年级：{0}    本机年级：{1}\n{2} 条记录、{3} 份试卷、{4} 条记忆\n\n",Lang.Get(Learning.Grades[pack.Grade-1]),Lang.Get(Learning.Grades[data.Grade-1]),pack.Chats.Count,pack.Papers.Count,pack.Memories.Count);
+                string notice=Lang.Format("请确认是同一位学习者的文件。\n\n文件年级：{0}    本机年级：{1}\n{2} 条记录、{3} 份试卷、{4} 条记忆\n\n",Lang.Get(Learning.NameOf(pack.Grade)),Lang.Get(Learning.NameOf(data.Grade)),pack.Chats.Count,pack.Papers.Count,pack.Memories.Count);
                 notice+=Lang.Get("当前用户：")+data.Owner+"。"+(string.IsNullOrEmpty(pack.Owner)?Lang.Get("旧文件未标记姓名，请仔细确认归属。"):"")+Lang.Get("\n将把两边的学习摘要、部分提问和答题统计")+(data.NoMemory?"":Lang.Get("、相关记忆原话"))+Lang.Get("发送给")+" "+Ai.Address(data.Api()).Host+" "+Lang.Get("进行合并，可能产生费用。");
                 if(data.NoMemory)notice+=Lang.Get("个人记忆已关闭，新记忆仅在本地按原文去重保存。");
                 notice+=Lang.Get("\n本机年级和密钥保持不变，写入前会保留加密备份。");

@@ -24,7 +24,7 @@ static partial class Learning {
     public static List<int> SelectedProjects(Data d){
         var projects=new List<int>();
         foreach(int id in (d.Projects??new List<int>()).Concat(new[]{d.Grade})){
-            var group=Groups.FirstOrDefault(g=>g.Ids.Contains(id));
+            var group=AllGroups.FirstOrDefault(g=>g.Ids.Contains(id));
             if(group==null)continue;
             int index=projects.FindIndex(x=>group.Ids.Contains(x));
             if(index<0)projects.Add(id);
@@ -65,7 +65,7 @@ static partial class Learning {
 partial class Study {
     List<int> projectDraft=new List<int>();
     void FocusProject(int id){
-        var group=Learning.Groups.First(g=>g.Ids.Contains(id));
+        var group=Learning.AllGroups.First(g=>g.Ids.Contains(id));
         int index=projectDraft.FindIndex(x=>group.Ids.Contains(x));
         if(index<0)projectDraft.Add(id);
         else projectDraft[index]=id;
@@ -83,7 +83,7 @@ partial class Study {
         var row=new WrapPanel();
         foreach(int id in projects){
             bool on=id==active;
-            var label=Lang.Get(Learning.Grades[id-1]);
+            var label=Lang.Get(Learning.NameOf(id));
             var tab=Btn(T(label,14,on?white:blue,true),()=>{if(!on)select(id);},on?blue:white,12,7,on?blue:edge);
             tab.ToolTip=on?Lang.Get("当前项目"):Lang.Get("切换到")+label;
             row.Children.Add(M(tab,0,0,8,6));
@@ -97,7 +97,7 @@ partial class Study {
         Go(data.BaseGrade==0?9:11);
     }
     void ChangeDirection(int id,List<int> selected=null){
-        if(id<1||id>Learning.Grades.Length||pending!=null)return;
+        if(!Learning.ValidGrade(id)||pending!=null)return;
         FlushAnswers();
         int old=data.Grade,baseGrade=data.BaseGrade,year=data.BaseYear;
         var previous=data.Projects;
@@ -129,7 +129,7 @@ partial class Study {
                 var grid=new UniformGrid{Columns=columns};
                 foreach(var item in items){
                     int id=item.Value;
-                    var project=group?Learning.Groups.First(x=>x.Ids[0]==id):null;
+                    var project=group?Learning.AllGroups.First(x=>x.Ids[0]==id):null;
                     bool on=group?projectDraft.Any(x=>project.Ids.Contains(x)):id==choice;
                     var label=Row(T(Lang.Get(item.Key),14,on?blue:ink,true));
                     if(group&&on)label.Children.Add(M(Icon(10,blue,15),6));
@@ -142,19 +142,22 @@ partial class Study {
                 start.Children.Add(M(grid,-4,0,-4,6));
             }
             if(!special){
-                foreach(int first in new[]{1,7,10})Options(Enumerable.Range(first,first==1?6:3).Select(id=>new KeyValuePair<string,int>(Learning.Grades[id-1],id)),3);
+                foreach(int first in new[]{1,7,10})Options(Enumerable.Range(first,first==1?6:3).Select(id=>new KeyValuePair<string,int>(Learning.NameOf(id),id)),3);
             }else{
-                Options(Learning.Groups.Select(g=>new KeyValuePair<string,int>(g.Name,g.Ids[0])),3,true);
+                start.Children.Add(M(ActionBtn(Lang.Get("自建项目"),()=>EditCustom(),false),0,0,0,9));
+                Options(Learning.AllGroups.Select(g=>new KeyValuePair<string,int>(g.Name,g.Ids[0])),3,true);
                 if(projectDraft.Count>0){
                     start.Children.Add(M(T(Lang.Get("已选")+" "+projectDraft.Count+" "+Lang.Get("项  ·  点选下方项目设为当前学习方向"),14,muted),0,7,0,8));
                     start.Children.Add(ProjectTabs(projectDraft,choice,FocusProject));
                 }
-                var group=Learning.Groups.FirstOrDefault(x=>x.Ids.Contains(choice));
+                var group=Learning.AllGroups.FirstOrDefault(x=>x.Ids.Contains(choice));
+                var custom=Learning.Custom(choice);
+                if(custom!=null)start.Children.Add(M(ProjectSourceInfo(custom),0,8));
                 if(choice==Learning.HigherMath)start.Children.Add(M(T(string.Join("   ·   ",Learning.Subjects(choice).Select(Lang.Get)),14,blue),0,8));
                 if(group!=null&&group.Ids.Length>1){
                     bool score=group.Ids[0]==13||group.Ids[0]==14;
                     start.Children.Add(M(T(score?Lang.Get("目标分数"):Lang.Get("选择级别或类别"),15,ink,true),0,9,0,6));
-                    string Label(int id)=>score?(id==group.Ids[0]?Lang.Get("不限分数"):Learning.Grades[id-1].Substring(group.Name.Length+1)):Learning.Grades[id-1];
+                    string Label(int id)=>score?(id==group.Ids[0]?Lang.Get("不限分数"):Learning.NameOf(id).Substring(group.Name.Length+1)):Learning.NameOf(id);
                     Options(group.Ids.Select(id=>new KeyValuePair<string,int>(Label(id),id)),score?6:group.Ids.Length==4||group.Ids.Length==8?2:3);
                 }
             }
@@ -165,8 +168,8 @@ partial class Study {
             start.Children.Add(M(actions,0,12));
         }else{
             int y=Learning.Year(today());
-            start.Children.Add(Card(Col(T(special?Lang.Get("项目专精")+"    "+Lang.Get(Learning.Grades[choice-1]):Lang.Format("{0} – {1} 学年    {2}",y,y+1,Lang.Get(Learning.Grades[choice-1])),20,ink,true),
-                M(T(special?Lang.Get("已选")+" "+projectDraft.Count+" "+Lang.Get("项，可在首页切换\n")+string.Join("  ·  ",projectDraft.Select(id=>Lang.Get(Learning.Grades[id-1]))):choice==12?Lang.Get("已选择最高年级。"):Lang.Format("{0} 年 9 月 1 日起升入{1}。",y+1,Lang.Get(Learning.Grades[choice])),14,muted),0,7),
+            start.Children.Add(Card(Col(T(special?Lang.Get("项目专精")+"    "+Lang.Get(Learning.NameOf(choice)):Lang.Format("{0} – {1} 学年    {2}",y,y+1,Lang.Get(Learning.NameOf(choice))),20,ink,true),
+                M(T(special?Lang.Get("已选")+" "+projectDraft.Count+" "+Lang.Get("项，可在首页切换\n")+string.Join("  ·  ",projectDraft.Select(id=>Lang.Get(Learning.NameOf(id)))):choice==12?Lang.Get("已选择最高年级。"):Lang.Format("{0} 年 9 月 1 日起升入{1}。",y+1,Lang.Get(Learning.Grades[choice])),14,muted),0,7),
                 M(T(data.Diagnosed?Lang.Get("原方向的进度会保留，切换后不重复初测。"):Lang.Get("初测完成一次即可。之后可点右上角的年级或项目随时切换。"),14,blue,true),0,10)),light,19,12,null));
             start.Children.Add(M(Row(ActionBtn(Lang.Get("重新选择"),()=>{confirming=false;Draw();},false),M(ActionBtn(special?Lang.Get("确认项目"):Lang.Get("确认年级"),()=>{
                 SaveDirection(choice,special?projectDraft:null);
@@ -217,7 +220,7 @@ partial class Study {
         return Row(choose,M(reset,8));
     }
     Border PreferencePanel(){
-        var change=Pair(Col(T(Lang.Get("学习方向"),17,ink,true),M(T(data.Grade==0?Lang.Get("还未选择"):Lang.Get(Learning.Grades[data.Grade-1]),13,muted),0,6)),ActionBtn(Lang.Get("切换年级或项目"),EditDirection,false));
+        var change=Pair(Col(T(Lang.Get("学习方向"),17,ink,true),M(T(data.Grade==0?Lang.Get("还未选择"):Lang.Get(Learning.NameOf(data.Grade)),13,muted),0,6)),ActionBtn(Lang.Get("切换年级或项目"),EditDirection,false));
         var wall=Pair(Col(T(Lang.Get("首页壁纸"),17,ink,true),M(T(data.Wallpaper!=""&&WallpaperImage()==null?Lang.Get("原图不可用，当前显示默认壁纸。"):Lang.Get("只记录图片路径，请保留本机原图。"),13,muted),0,6)),WallControls());
         var persona=Pair(Col(T(Lang.Get("人格设定"),17,ink,true),M(T(Lang.Get("仅对当前用户生效。学习和聊天共用，每次打开均需验证。"),13,muted),0,6)),
             ActionBtn(Lang.Get("查看🔒"),OpenPersona,false));
@@ -252,7 +255,7 @@ public sealed class Persona {
 partial class Study {
     void OpenPersona(){
         if(pending!=null)return;
-        var dialog=new Window{Owner=this,Title=Lang.Get("人格设定 ·")+" "+data.Owner,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+        var dialog=new StudyDialog{Owner=this,Title=Lang.Get("人格设定 ·")+" "+data.Owner,WindowStartupLocation=WindowStartupLocation.CenterOwner,
             Width=Math.Min(540,SystemParameters.WorkArea.Width),Height=Math.Min(535,SystemParameters.WorkArea.Height),
             Background=B("F8FAFF"),FontFamily=FontFamily,ShowInTaskbar=false,MinHeight=360,MinWidth=410};
         dialog.Content=PersonaForm(dialog.Close);
