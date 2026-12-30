@@ -12,7 +12,7 @@ using H=System.Windows.HorizontalAlignment;
 
 partial class Study {
     int versionPresses;
-    static string VersionLabel=>"版本 "+typeof(Study).Assembly.GetName().Version.ToString(3);
+    static string VersionLabel=>Lang.Get("版本")+" "+typeof(Study).Assembly.GetName().Version.ToString(3);
     Action restoreSession;
     const string DeveloperName="天缘不死星";
 
@@ -27,22 +27,22 @@ partial class Study {
                 versionPresses=0;hint.Text="";
                 WarnBeforeLab(badge);return;
             }
-            if(versionPresses>=3)hint.Text="再点 "+(6-versionPresses)+" 次查看调试说明";
+            if(versionPresses>=3)hint.Text=Lang.Get("再点")+" "+(6-versionPresses)+" "+Lang.Get("次查看调试说明");
         },white,14,7,edge);
-        badge.ToolTip="deepseek伴学 · 测试版";
-        var identity=Row(Icon(3,blue,23),M(Col(T("deepseek伴学 · 测试版",16,ink,true),T("开发者  "+DeveloperName,13,muted)),12));
+        badge.ToolTip=Lang.Get("deepseek伴学 · 测试版");
+        var identity=Row(Icon(3,blue,23),M(Col(T(Lang.Get("deepseek伴学 · 测试版"),16,ink,true),T(Lang.Get("开发者")+"  "+DeveloperName,13,muted)),12));
         const string repository="https://github.com/celesteeverstar/deepseek-study";
         const string feedback="3123074100@qq.com";
         var link=Btn(T(repository,13,blue,true),()=>{
             try{ System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(repository){UseShellExecute=true}); }
-            catch{ MessageBox.Show(this,"无法打开浏览器，请在地址栏输入 "+repository); }
+            catch{ MessageBox.Show(this,Lang.Get("无法打开浏览器，请在地址栏输入")+" "+repository); }
         },"Transparent",0,2);
-        link.ToolTip="在浏览器中打开项目主页";
-        var mail=Btn(T("反馈邮箱  "+feedback,13,blue),()=>{
-            try{ Clipboard.SetText(feedback);hint.Text="邮箱已复制"; }
-            catch{ MessageBox.Show(this,"复制失败，请手动记录 "+feedback); }
+        link.ToolTip=Lang.Get("在浏览器中打开项目主页");
+        var mail=Btn(T(Lang.Get("反馈邮箱")+"  "+feedback,13,blue),()=>{
+            try{ Clipboard.SetText(feedback);hint.Text=Lang.Get("邮箱已复制"); }
+            catch{ MessageBox.Show(this,Lang.Get("复制失败，请手动记录")+" "+feedback); }
         },"Transparent",0,2);
-        mail.ToolTip="点击复制反馈邮箱";
+        mail.ToolTip=Lang.Get("点击复制反馈邮箱");
         var contact=new WrapPanel();
         contact.Children.Add(M(link,0,0,18));contact.Children.Add(mail);
         return Card(Col(Pair(identity,Row(hint,M(badge,10))),M(contact,0,8)),light,15,14,null);
@@ -58,14 +58,14 @@ partial class Study {
             foreach(var element in behind)element.IsEnabled=true;
             if(proceed)EnterLab();else badge.Focus();
         }
-        var cancel=ActionBtn("取消",()=>Dismiss(false),false);
-        var proceedButton=ActionBtn("确认进入",()=>Dismiss(true));
+        var cancel=ActionBtn(Lang.Get("取消"),()=>Dismiss(false),false);
+        var proceedButton=ActionBtn(Lang.Get("确认进入"),()=>Dismiss(true));
         var controls=Row(cancel,M(proceedButton,10));controls.HorizontalAlignment=H.Right;
         var notes=Col(
-            M(T("此模式仅供测试，模拟题目、评分和学习建议不能作为真实学习结果。",15,warn,true),0,12),
-            M(T("程序会切换到独立的临时档案。原有学习记录和个人记忆不会被改动。退出调试或关闭程序后，临时数据将被清除。",14,ink),0,12),
-            M(T("默认在本机模拟教学请求。切换到真实接口后，测试内容会发送到所选服务，可能产生费用。请勿输入真实个人信息。",14,ink),0,10));
-        var panel=Card(Between(T("进入开发者模式？",21,ink,true),Scroll(notes),M(controls,0,20)),white,24,18,edge);
+            M(T(Lang.Get("此模式仅供测试，模拟题目、评分和学习建议不能作为真实学习结果。"),15,warn,true),0,12),
+            M(T(Lang.Get("程序会切换到独立的临时档案。原有学习记录和个人记忆不会被改动。退出调试或关闭程序后，临时数据将被清除。"),14,ink),0,12),
+            M(T(Lang.Get("默认在本机模拟教学请求。切换到真实接口后，测试内容会发送到所选服务，可能产生费用。请勿输入真实个人信息。"),14,ink),0,10));
+        var panel=Card(Between(T(Lang.Get("进入开发者模式？"),21,ink,true),Scroll(notes),M(controls,0,20)),white,24,18,edge);
         panel.MaxWidth=522;panel.MaxHeight=440;panel.Margin=new Thickness(20);
         panel.HorizontalAlignment=H.Stretch;panel.VerticalAlignment=VerticalAlignment.Center;
         shade.Children.Add(panel);
@@ -98,19 +98,19 @@ partial class Study {
         };
         var example=Lab.NewUser(data.Pref.Dark,data.Grade>0?data.Grade:5);
         Store.BeginLab(example);data=example;today=()=>Learning.BeijingNow().Date;
-        Title="deepseek伴学 · 开发者模式 · 临时数据";
-        ClearLabState();Lab.Current.Log("临时档案已创建，模拟接口已开启");Go(14);
+        Title=Lang.Get("deepseek伴学 · 开发者模式 · 临时数据");
+        ClearLabState();Lab.Current.Log(Lang.Get("临时档案已创建，模拟接口已开启"));Go(14);
     }
     void ExitLab(){
         if(Lab.Current==null||pending!=null)return;
         FlushAnswers();Store.EndLab();
-        restoreSession();restoreSession=null;debugOwner=null;Title="deepseek伴学 · 测试版";versionPresses=0;Go(5);
+        restoreSession();restoreSession=null;debugOwner=null;Title=Lang.Get("deepseek伴学 · 测试版");versionPresses=0;Go(5);
     }
     void AdvanceLab(int days){
         if(Lab.Current==null)return;
         Lab.Current.Days=Math.Max(-3650,Math.Min(3650,Lab.Current.Days+days));
         data.CleanMemory();
-        Lab.Current.Log("测试日期调整为 "+today().ToString("yyyy-MM-dd"));Go(14);
+        Lab.Current.Log(Lang.Get("测试日期调整为")+" "+today().ToString("yyyy-MM-dd"));Go(14);
     }
     void LabSamples(){
         if(Lab.Current==null)return;
@@ -126,16 +126,16 @@ partial class Study {
         data.ShortMemory.Add(new Memo{Kind="偏好",Text="今天我想学英语",Temporary=true,Time=Store.Now()});
         data.Readings.Insert(0,new SpeechPoint{Grade=data.Grade,Time=Store.Now(),Text="I like reading books.",Issues="reading",Voice="模拟",Score=78});
         if(data.Readings.Count>300)data.Readings.RemoveAt(300);
-        data.Diagnosed=true;Save();Lab.Current.Log("已填入课堂、复习、记忆和跟读样例");Go(14);
+        data.Diagnosed=true;Save();Lab.Current.Log(Lang.Get("已填入课堂、复习、记忆和跟读样例"));Go(14);
     }
     void DevProbe(){
-        Modal("接口调试",s=>{
+        Modal(Lang.Get("接口调试"),s=>{
             var field=Area("请用一句话说明什么是加法。",2500,92);
             var result=Area("",48000,195);result.IsReadOnly=true;
             bool mock=Lab.Current.Simulating;
-            s.Add(T(mock?"只在本机模拟，测试当前的响应和延迟设置。":"会提交下面的内容给测试档案连接的模型，可能计费。不会附加学习记录、人格和个人记忆。",14,muted),field,
-                ActionBtn(mock?"试运行":"发送测试请求",()=>s.Run(async ct=>{
-                    if(field.Text.Trim()=="")throw new InvalidOperationException("请输入测试消息。");
+            s.Add(T(mock?Lang.Get("只在本机模拟，测试当前的响应和延迟设置。"):Lang.Get("会提交下面的内容给测试档案连接的模型，可能计费。不会附加学习记录、人格和个人记忆。"),14,muted),field,
+                ActionBtn(mock?Lang.Get("试运行"):Lang.Get("发送测试请求"),()=>s.Run(async ct=>{
+                    if(field.Text.Trim()=="")throw new InvalidOperationException(Lang.Get("请输入测试消息。"));
                     result.Clear();
                     var turns=new List<Turn>();
                     var system=PromptBook.Text(data,"调试 · 测试系统消息");
@@ -143,24 +143,24 @@ partial class Study {
                     turns.Add(new Turn("user",field.Text.Trim()));
                     var reply=await ToolsAI.Use(data,"调试",turns,ct);
                     ct.ThrowIfCancellationRequested();result.Text=reply.Text;
-                    s.Note.Text="返回模型  "+reply.Model;
-                })),T("回复内容",15,ink,true),result);
+                    s.Note.Text=Lang.Get("返回模型")+"  "+reply.Model;
+                })),T(Lang.Get("回复内容"),15,ink,true),result);
         });
     }
     void DevScenario(){
         var lab=Lab.Current;
-        Modal("模拟响应设置",s=>{
+        Modal(Lang.Get("模拟响应设置"),s=>{
             ComboBox Select(IEnumerable<int> items,int value)=>new ComboBox{ItemsSource=items,SelectedItem=value,Padding=new Thickness(8)};
             var delay=Select(new[]{0,250,500,1000,3000,10000,30000},lab.Delay);
             var ms=Select(new[]{1,10,15,23,50,100,250},lab.LetterMs);
             var size=Select(Enumerable.Range(5,26),lab.Questions);
             var goal=Select(Enumerable.Range(1,12),lab.Goal);
             var raw=Area(lab.Custom,12000,110);
-            s.Add(T("请求延迟（毫秒）"),delay,T("逐字显示间隔（毫秒）"),ms,T("自动命题数量（初测最多 16 题）"),size,T("模拟课堂每段题量"),goal,
-                T("自定义回复 · 可粘贴纯文本或原始 JSON"),raw,T("只在选中「自定义回复」时使用。可测试异常 JSON、空字段和特殊字符。",13,muted),
-                ActionBtn("应用",()=>{
+            s.Add(T(Lang.Get("请求延迟（毫秒）")),delay,T(Lang.Get("逐字显示间隔（毫秒）")),ms,T(Lang.Get("自动命题数量（初测最多 16 题）")),size,T(Lang.Get("模拟课堂每段题量")),goal,
+                T(Lang.Get("自定义回复 · 可粘贴纯文本或原始 JSON")),raw,T(Lang.Get("只在选中「自定义回复」时使用。可测试异常 JSON、空字段和特殊字符。"),13,muted),
+                ActionBtn(Lang.Get("应用"),()=>{
                     lab.Delay=(int)delay.SelectedItem;lab.LetterMs=(int)ms.SelectedItem;lab.Questions=(int)size.SelectedItem;lab.Goal=(int)goal.SelectedItem;lab.Custom=raw.Text;
-                    s.Close();lab.Log("响应参数已更新");Go(14);
+                    s.Close();lab.Log(Lang.Get("响应参数已更新"));Go(14);
                 }));
         },750);
     }
@@ -170,55 +170,55 @@ partial class Study {
         void Section(string title,FrameworkElement controls,string note){
             p.Children.Add(M(Card(Col(T(title,17,ink,true),M(T(note,13,muted),0,4,0,12),controls),white,17),0,0,0,13));
         }
-        var exit=ActionBtn("退出调试",ExitLab,false);
-        var title=Col(Row(Tag("临时档案",white),M(Short(data.Owner,16,ink,true,155),12),M(T(today().ToString("yyyy-MM-dd"),13,muted),12)),
-            M(T("退出或关闭程序后丢弃测试数据，原档案保持不变。",13,muted),0,8));
+        var exit=ActionBtn(Lang.Get("退出调试"),ExitLab,false);
+        var title=Col(Row(Tag(Lang.Get("临时档案"),white),M(Short(data.Owner,16,ink,true,155),12),M(T(today().ToString("yyyy-MM-dd"),13,muted),12)),
+            M(T(Lang.Get("退出或关闭程序后丢弃测试数据，原档案保持不变。"),13,muted),0,8));
         var facts=new UniformGrid{Columns=4};
         void Fact(string name,int count){
             facts.Children.Add(Col(T(count.ToString(),21,blue,true),T(name,12,muted)));
         }
-        Fact("课堂记录",data.Chats.Count);Fact("试卷",data.Papers.Count);Fact("复习卡",data.Cards.Count);Fact("个人记忆",data.ShortMemory.Count+data.Memories.Count);
+        Fact(Lang.Get("课堂记录"),data.Chats.Count);Fact(Lang.Get("试卷"),data.Papers.Count);Fact(Lang.Get("复习卡"),data.Cards.Count);Fact(Lang.Get("个人记忆"),data.ShortMemory.Count+data.Memories.Count);
         p.Children.Add(M(Card(Col(Pair(title,exit),M(facts,0,11)),light,18,16,null),0,0,0,13));
-        var types=Choose(lab.Scenario,Lab.Scenarios,t=>{lab.Scenario=t;lab.Log("模拟接口 · "+t);Draw();});
-        var connection=ActionBtn(lab.Simulating?"切换到真实接口":"返回模拟接口",()=>{
+        var types=Choose(lab.Scenario,Lab.Scenarios,t=>{lab.Scenario=t;lab.Log(Lang.Get("模拟接口 ·")+" "+t);Draw();});
+        var connection=ActionBtn(lab.Simulating?Lang.Get("切换到真实接口"):Lang.Get("返回模拟接口"),()=>{
             lab.Simulating=!lab.Simulating;verified=null;reported=recentTest="";
-            lab.Log(lab.Simulating?"已切回本机模拟":"真实请求模式 · 独立配置");
+            lab.Log(lab.Simulating?Lang.Get("已切回本机模拟"):Lang.Get("真实请求模式 · 独立配置"));
             Go(lab.Simulating?14:5);
         },false);
         var requests=Wrap();
         if(lab.Simulating){
             requests.Children.Add(M(types,0,0,8,6));
-            requests.Children.Add(M(ActionBtn("响应参数",DevScenario,false),0,0,8,6));
+            requests.Children.Add(M(ActionBtn(Lang.Get("响应参数"),DevScenario,false),0,0,8,6));
         }
-        requests.Children.Add(M(ActionBtn("接口调试",DevProbe),0,0,8,6));requests.Children.Add(connection);
-        Section(lab.Simulating?"模拟接口":"真实接口",requests,lab.Simulating?"使用固定样例，不调用教学 API。切换到真实接口需单独设置密钥。":"当前测试档案的请求可能计费。退出调试后，测试用密钥随档案清除。");
+        requests.Children.Add(M(ActionBtn(Lang.Get("接口调试"),DevProbe),0,0,8,6));requests.Children.Add(connection);
+        Section(lab.Simulating?Lang.Get("模拟接口"):Lang.Get("真实接口"),requests,lab.Simulating?Lang.Get("使用固定样例，不调用教学 API。切换到真实接口需单独设置密钥。"):Lang.Get("当前测试档案的请求可能计费。退出调试后，测试用密钥随档案清除。"));
         var book=PromptBook.Enabled(data);
-        Section("提示词与请求",Wrap(ActionBtn("编辑提示词",()=>EditPrompts(book,data.Owner)),
-            ActionBtn("请求明细  "+book.Traces.Count,()=>TraceView(book,data.Owner),false),
-            ActionBtn(debugOwner?.DebugBook?.Active==true?"原档案调试 · 已开启":"原档案调试",LiveDebug,false)),
-            "编辑与明细默认只针对当前测试用户。要检查日常学习中的请求，请单独开启原档案调试。");
+        Section(Lang.Get("提示词与请求"),Wrap(ActionBtn(Lang.Get("编辑提示词"),()=>EditPrompts(book,data.Owner)),
+            ActionBtn(Lang.Get("请求明细")+"  "+book.Traces.Count,()=>TraceView(book,data.Owner),false),
+            ActionBtn(debugOwner?.DebugBook?.Active==true?Lang.Get("原档案调试 · 已开启"):Lang.Get("原档案调试"),LiveDebug,false)),
+            Lang.Get("编辑与明细默认只针对当前测试用户。要检查日常学习中的请求，请单独开启原档案调试。"));
         void Stage(bool initialTest){
             if(data.BaseGrade==0){data.BaseGrade=data.Grade=5;data.BaseYear=Learning.Year(today());}
             data.Diagnosed=!initialTest;
             if(initialTest)data.Papers.RemoveAll(x=>x.Initial&&x.Grade==data.Grade);
-            ClearLabState();Save();lab.Log(initialTest?"重新进入初测":"已跳过初测");Go(initialTest?9:0);
+            ClearLabState();Save();lab.Log(initialTest?Lang.Get("重新进入初测"):Lang.Get("已跳过初测"));Go(initialTest?9:0);
         }
-        Section("学习流程",Wrap(ActionBtn("填入测试样例",LabSamples),ActionBtn("重选年级",EditDirection,false),
-            ActionBtn("重跑初测",()=>Stage(true),false),ActionBtn("跳过初测",()=>Stage(false),false),
-            ActionBtn("新建测试用户",()=>Go(10),false)),data.Diagnosed?"初测已完成。各学科、考试和跟读可直接从侧栏进入。":"等待初测。可以重跑、跳过，也可以切换测试用户。");
-        Section("模拟日期与复习",Wrap(ActionBtn("前进 1 天",()=>AdvanceLab(1),false),ActionBtn("前进 7 天",()=>AdvanceLab(7),false),
-            ActionBtn("前进 30 天",()=>AdvanceLab(30),false),ActionBtn("下个学年",()=>AdvanceLab((new DateTime(Learning.Year(today())+1,9,1)-today()).Days),false),
-            ActionBtn("恢复今天",()=>AdvanceLab(-lab.Days),false)), "只影响调试时钟。可验证到期复习、短期记忆清理和 9 月升年级。恢复日期不会找回已过期的测试记忆。");
-        Section("显示与数据",Wrap(ActionBtn(data.Pref.Dark?"切换浅色":"切换深色",()=>{data.Pref.Dark=!data.Pref.Dark;Draw();},false),
-            ActionBtn("测试休息提醒",()=>MessageBox.Show(this,"休息提醒测试。当前进度会保留。","休息提醒"),false),
-            ActionBtn("重置用量",()=>{data.Pref.Usage.Clear();data.Pref.Totals.Clear();lab.Log("临时用量已清零");Draw();},false),
-            ActionBtn("重置调试环境",()=>{
-                if(MessageBox.Show(this,"清空全部临时用户和调试参数？原档案不受影响。","重置调试环境",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        Section(Lang.Get("学习流程"),Wrap(ActionBtn(Lang.Get("填入测试样例"),LabSamples),ActionBtn(Lang.Get("重选年级"),EditDirection,false),
+            ActionBtn(Lang.Get("重跑初测"),()=>Stage(true),false),ActionBtn(Lang.Get("跳过初测"),()=>Stage(false),false),
+            ActionBtn(Lang.Get("新建测试用户"),()=>Go(10),false)),data.Diagnosed?Lang.Get("初测已完成。各学科、考试和跟读可直接从侧栏进入。"):Lang.Get("等待初测。可以重跑、跳过，也可以切换测试用户。"));
+        Section(Lang.Get("模拟日期与复习"),Wrap(ActionBtn(Lang.Get("前进 1 天"),()=>AdvanceLab(1),false),ActionBtn(Lang.Get("前进 7 天"),()=>AdvanceLab(7),false),
+            ActionBtn(Lang.Get("前进 30 天"),()=>AdvanceLab(30),false),ActionBtn(Lang.Get("下个学年"),()=>AdvanceLab((new DateTime(Learning.Year(today())+1,9,1)-today()).Days),false),
+            ActionBtn(Lang.Get("恢复今天"),()=>AdvanceLab(-lab.Days),false)), Lang.Get("只影响调试时钟。可验证到期复习、短期记忆清理和 9 月升年级。恢复日期不会找回已过期的测试记忆。"));
+        Section(Lang.Get("显示与数据"),Wrap(ActionBtn(data.Pref.Dark?Lang.Get("切换浅色"):Lang.Get("切换深色"),()=>{data.Pref.Dark=!data.Pref.Dark;Draw();},false),
+            ActionBtn(Lang.Get("测试休息提醒"),()=>MessageBox.Show(this,Lang.Get("休息提醒测试。当前进度会保留。"),Lang.Get("休息提醒")),false),
+            ActionBtn(Lang.Get("重置用量"),()=>{data.Pref.Usage.Clear();data.Pref.Totals.Clear();lab.Log(Lang.Get("临时用量已清零"));Draw();},false),
+            ActionBtn(Lang.Get("重置调试环境"),()=>{
+                if(MessageBox.Show(this,Lang.Get("清空全部临时用户和调试参数？原档案不受影响。"),Lang.Get("重置调试环境"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
                 Lab.Current=new Lab();data=Lab.NewUser(data.Pref.Dark,5);Store.ResetLab(data);ClearLabState();Go(14);
-            },false)), "备份、迁移和学习包操作仅在原档案中可用。");
+            },false)), Lang.Get("备份、迁移和学习包操作仅在原档案中可用。"));
         var rows=Col();
         foreach(string e in lab.Events.Take(20))rows.Children.Add(M(T(e,13,muted),0,5));
-        p.Children.Add(Card(Col(Pair(T("最近调试记录",17,ink,true),ActionBtn("清空记录",()=>{lab.Events.Clear();book.Traces.Clear();Draw();},false)),rows)));
+        p.Children.Add(Card(Col(Pair(T(Lang.Get("最近调试记录"),17,ink,true),ActionBtn(Lang.Get("清空记录"),()=>{lab.Events.Clear();book.Traces.Clear();Draw();},false)),rows)));
         ShowList(p);
     }
 }

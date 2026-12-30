@@ -2,11 +2,19 @@
 
 deepseek伴学是一款面向 Windows 的开源 AI 学习助手，支持中小学课程、高等数学与多项考试备考。它会根据每段练习整理知识点、安排复习，也能生成试卷、陪你练习英语发音。支持切换模型 API 和本地多用户档案。
 
-**Windows x64 · 1.0.0 Beta 1 · MIT**　[使用指南](GUIDE.md) · [数据与服务](GUIDE.md#数据与服务) · [许可证](LICENSE)
+**Windows x64 · 1.0.0 Beta 2 · MIT**　[使用指南](GUIDE.md) · [数据与服务](GUIDE.md#数据与服务) · [许可证](LICENSE)
 
 这是由天缘不死星开发的独立项目，与 DeepSeek 官方无隶属关系。默认使用 DeepSeek API，也可连接其他兼容服务。程序不附带密钥或免费额度。
 
 [GitHub 项目主页](https://github.com/celesteeverstar/deepseek-study) · 反馈邮箱 [3123074100@qq.com](mailto:3123074100@qq.com)。反馈时请附上版本号、操作步骤和报错信息，请勿附带密钥、学生个人信息或学习包。
+
+## 四种界面语言
+
+在新用户页或「设置 → 界面语言」选择简体中文、繁體中文、English 或日本語。切换即时生效，无需联网。安装器也能选择这四种语言。已有学习记录、教材和 AI 教学内容保持原文。
+
+- **繁體中文**　可在新使用者頁面或「設定 → 介面語言」切換。
+- **English**　Choose your language on the profile page or in Settings → Interface language.
+- **日本語**　新規登録画面または「設定 → 表示言語」で切り替えられます。
 
 ## 一次学习如何进行
 
@@ -33,7 +41,7 @@ deepseek伴学是一款面向 Windows 的开源 AI 学习助手，支持中小�
 
 ## 快速开始
 
-- 在 [Releases](https://github.com/celesteeverstar/deepseek-study/releases) 下载以 `setup-x64.exe` 结尾的安装器，双击后选择组件并点「安装」。安装完成后默认勾选「立即打开 deepseek伴学」，点击「完成」即可启动。默认创建桌面快捷方式并安装 PDF 文字提取，可另选本地英语语音。也可下载 `win-x64.zip` 完整解压到可写目录。适用于 Windows 10 或 11 x64，需 .NET Framework 4.8。测试版未签名。
+- 在 [Releases](https://github.com/celesteeverstar/deepseek-study/releases) 下载以 `setup-x64.exe` 结尾的安装器，双击后选择组件并点「安装」。安装完成后默认勾选「立即打开 deepseek伴学」，点击「完成」即可启动。默认创建桌面快捷方式并安装 PDF 文字提取，可另选本地英语语音。也可下载 `win-x64.zip` 完整解压到可写目录。适用于 Windows 10 或 11 x64，需 .NET Framework 4.8。Beta 2 发布附件使用开发者自签名证书，Windows 默认不信任该证书，可能提示“未知发布者”。下载后请对照发布页的 SHA256SUMS.txt 校验文件。请勿为安装软件将证书加入系统信任库。
 - 双击 `deepseek伴学.exe`，用昵称创建本地档案，选择学习方向。在「设置 → API 密钥」输入自己的密钥并检测连接。也可在「切换模型」中选择兼容 Chat Completions 的云端服务或本机服务。
 - 正常教学、考试、聊天和学习包合并需要连接模型服务，云端调用可能产生费用。只想试用界面时，在设置中连续点六次版本号，阅读警告并进入开发者模式，使用模拟接口和临时档案。
 
@@ -76,6 +84,8 @@ deepseek伴学是一款面向 Windows 的开源 AI 学习助手，支持中小�
 ```
 
 前两条命令分别运行本机模拟测试和生成桌面程序。后两条任选其一，在独立目录中测试并构建公开版本，生成源码包、Windows 压缩包及 SHA-256 校验文件，输出到 `release` 的版本子目录。指定 Inno Setup 6.7.4 的编译器路径会额外构建安装器，构建时下载并校验 Python 嵌入包与 pypdf。默认内置首页背景、13 张人物插图和应用图标，支持在设置中更换壁纸。
+
+默认的本地构建和 CI 构建不签名。发布者可在 PowerShell 7 中为 release.ps1 加上 -SigningThumbprint 和 -SignToolPath，分别指定当前用户个人证书库中的代码签名证书指纹和 Windows SDK 的 signtool.exe 路径。签名过程需要联网获取时间戳。指定编译器后，安装器和卸载器也会签名。请勿把私钥或证书包放入仓库。
 
 本地语音日志测试使用 Python 3.12 的标准库，执行 `python -m unittest discover -s tests -v`。GitHub Actions 在推送和拉取请求时执行语音测试与 Windows 模拟测试，并验证源码包和程序资源。模拟测试无需真实 API 密钥。
 

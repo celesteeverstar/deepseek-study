@@ -16,17 +16,17 @@ static partial class Store {
     public static Data Login(Data current,string name,bool create){
         name=name.Trim().Normalize(NormalizationForm.FormKC);
         if(!System.Text.RegularExpressions.Regex.IsMatch(name,@"^[\p{L}\p{N}][\p{L}\p{N} _·-]{0,15}$"))
-            throw new InvalidOperationException("请输入 1 至 16 个字符，用汉字、字母或数字开头。");
+            throw new InvalidOperationException(Lang.Get("请输入 1 至 16 个字符，用汉字、字母或数字开头。"));
         var found=users.FirstOrDefault(x=>SameName(x.Owner,name));
-        if(create&&found!=null)throw new InvalidOperationException("这个名称已经使用，请从本地列表切换。");
+        if(create&&found!=null)throw new InvalidOperationException(Lang.Get("这个名称已经使用，请从本地列表切换。"));
         if(current.Owner==""){
-            if(!create)throw new InvalidOperationException("请先为当前档案设置名称。");
+            if(!create)throw new InvalidOperationException(Lang.Get("请先为当前档案设置名称。"));
             var claimed=Json().Deserialize<Data>(Json().Serialize(current));
             claimed.Owner=name;
             if(File.Exists(FilePath))SaveData(claimed,Backup(Folder,"before-login"));else Write(claimed);
             return claimed;
         }
-        if(!create&&found==null)throw new InvalidOperationException("此用户不存在。");
+        if(!create&&found==null)throw new InvalidOperationException(Lang.Get("此用户不存在。"));
         Write(current);
         var next=found??new Data{Owner=name};
         if(create&&current.Api()!=null&&Lab.Current?.Simulating!=true){
@@ -80,29 +80,32 @@ partial class Study {
         projectDraft.Clear();choice=0;confirming=false;special=false;examLength=0;
         Go(0);
     }
+    TextBox loginInput;
     void Accounts(){
         bool claim=data.Owner==""&&(data.Api()!=null||data.BaseGrade!=0||data.Chats.Count>0||data.Papers.Count>0||data.Memories.Count>0||data.Talk!=null);
         var panel=Col();
         if(data.Owner==""&&!claim)panel.Children.Add(WelcomeSteps(1));
         if(data.Owner!=""){
-            panel.Children.Add(M(T("选择本地用户",19,ink,true),0,0,0,12));
+            panel.Children.Add(M(T(Lang.Get("选择本地用户"),19,ink,true),0,0,0,12));
             foreach(string name in Store.Names()){
                 bool mine=Store.SameName(data.Owner,name);
-                panel.Children.Add(M(Card(Pair(Row(T(name,16,ink,true),M<FrameworkElement>(mine?Tag("当前用户"):T(""),10)),
-                    ActionBtn(mine?"返回学习":"切换",()=>{try{SwitchTo(name,false);}catch(Exception e){MessageBox.Show(this,e.Message,"切换失败");}},!mine)),white,14),0,0,0,9));
+                panel.Children.Add(M(Card(Pair(Row(T(name,16,ink,true),M<FrameworkElement>(mine?Tag(Lang.Get("当前用户")):T(""),10)),
+                    ActionBtn(mine?Lang.Get("返回学习"):Lang.Get("切换"),()=>{try{SwitchTo(name,false);}catch(Exception e){MessageBox.Show(this,e.Message,Lang.Get("切换失败"));}},!mine)),white,14),0,0,0,9));
             }
         }
         var entry=Field("",16);
+        panel.Children.Insert(0,M(LanguagePanel(),0,0,0,12));
+        loginInput=entry;
         var alert=T("",13,warn);
         void Login(){
             try{SwitchTo(entry.Text,true);}
             catch(Exception ex){alert.Text=ex.Message;}
         }
         entry.KeyDown+=(s,e)=>{if(e.Key==Key.Enter&&!e.ImeProcessedKey.Equals(Key.Enter)){e.Handled=true;Login();}};
-        var form=Col(T(claim?"给原有档案设置名称":"新用户登入",21,ink,true),
-            M(T(claim?"本机发现了旧档案。请输入原学习者的名称，保留已有的年级、试卷和记忆。":"输入本地用户名称，无需密码。名称会随对话发送给模型，建议使用昵称。聊天时可以换称呼。",14,muted),0,9,0,16),
-            Pair(entry,M(ActionBtn(claim?"保留档案并登入":"创建并登入",Login),10)),alert,
-            M(T("本地档案分别保存学习进度和记忆。同一 Windows 账户可以切换并查看所有用户。"+(data.Api()!=null&&!claim?"新用户会沿用当前 API 配置，使用同一份额度。":""),13,muted),0,11));
+        var form=Col(T(claim?Lang.Get("给原有档案设置名称"):Lang.Get("新用户登入"),21,ink,true),
+            M(T(claim?Lang.Get("本机发现了旧档案。请输入原学习者的名称，保留已有的年级、试卷和记忆。"):Lang.Get("输入本地用户名称，无需密码。名称会随对话发送给模型，建议使用昵称。聊天时可以换称呼。"),14,muted),0,9,0,16),
+            Pair(entry,M(ActionBtn(claim?Lang.Get("保留档案并登入"):Lang.Get("创建并登入"),Login),10)),alert,
+            M(T(Lang.Get("本地档案分别保存学习进度和记忆。同一 Windows 账户可以切换并查看所有用户。")+(data.Api()!=null&&!claim?Lang.Get("新用户会沿用当前 API 配置，使用同一份额度。"):""),13,muted),0,11));
         panel.Children.Add(M(Card(form,white,24),0,10));
         panel.MaxWidth=740;ShowList(panel);
     }

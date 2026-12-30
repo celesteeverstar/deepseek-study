@@ -89,7 +89,7 @@ static class Conversation {
     public static void Commit(Data d,Lesson c,string q,Reply r){
         var split=r.Text.IndexOf(Code,StringComparison.Ordinal);
         string reply=(split<0?r.Text:r.Text.Substring(0,split)).Trim();
-        if(reply=="")throw new InvalidOperationException("没有收到可显示的内容，请重试。");
+        if(reply=="")throw new InvalidOperationException(Lang.Get("没有收到可显示的内容，请重试。"));
         Markers m=null;
         if(split>=0){
             try{
@@ -148,7 +148,7 @@ partial class Study {
                 cursor=instant?value.Length:cursor+StringInfo.GetNextTextElement(value,cursor).Length;
                 live.Visibility=Visibility.Visible;
                 live.Text=value.Substring(0,cursor);
-                liveState.Text="正在回复…";
+                liveState.Text=Lang.Get("正在回复…");
                 if(liveScroll.ScrollableHeight-liveScroll.VerticalOffset<72)liveScroll.ScrollToEnd();
             }
             if(done&&cursor>=stream.Length){timer.Stop();printed.TrySetResult(true);}
@@ -185,7 +185,7 @@ partial class Study {
                 messages[0].content+=PromptBook.Text(data,"记忆 · 已补查")+(found==""?"无相关记录":found);
                 head.Clear();showing=false;
                 r=await ToolsAI.Use(data,lesson.Social()?"闲聊":"课堂",messages,ct,Screen);
-                if(r.Text.StartsWith(lookup,StringComparison.Ordinal))throw new InvalidOperationException("模型重复请求检索，请换个问法。");
+                if(r.Text.StartsWith(lookup,StringComparison.Ordinal))throw new InvalidOperationException(Lang.Get("模型重复请求检索，请换个问法。"));
             }
             if(!showing)Accept(head.ToString());
             stream.Append(prefix);done=true;await printed.Task;
@@ -196,31 +196,31 @@ partial class Study {
     void Personal(){
         data.CleanMemory();
         var p=Col();
-        var toggle=new CheckBox{IsChecked=!data.NoMemory,Content=T("允许提取并使用个人记忆",14,ink),Foreground=B(ink),VerticalContentAlignment=VerticalAlignment.Center};
+        var toggle=new CheckBox{IsChecked=!data.NoMemory,Content=T(Lang.Get("允许提取并使用个人记忆"),14,ink),Foreground=B(ink),VerticalContentAlignment=VerticalAlignment.Center};
         toggle.Click+=(s,e)=>{data.NoMemory=toggle.IsChecked!=true;Save();Draw();};
-        var clear=ActionBtn("全部删除",()=>{
-            if(MessageBox.Show(this,"删除全部个人记忆？原对话和学习笔记会保留。","个人记忆",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
+        var clear=ActionBtn(Lang.Get("全部删除"),()=>{
+            if(MessageBox.Show(this,Lang.Get("删除全部个人记忆？原对话和学习笔记会保留。"),Lang.Get("个人记忆"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
                 data.Memories.Clear();data.ShortMemory.Clear();Save();Draw();
             }
         },false);
         clear.IsEnabled=data.Memories.Count+data.ShortMemory.Count>0;
-        p.Children.Add(Card(Col(Pair(toggle,clear),M(T("保存主动提到的兴趣、习惯、性格和偏好。说「以后叫我小林」可换昵称，也可以明确请我记住备考或课程信息。删除记忆不会删除原消息。",13,muted),0,9))));
-        p.Children.Add(M(T("短期记忆保留 7 天。长期记忆可以随时修正或改为短期。",13,muted),0,15));
+        p.Children.Add(Card(Col(Pair(toggle,clear),M(T(Lang.Get("保存主动提到的兴趣、习惯、性格和偏好。说「以后叫我小林」可换昵称，也可以明确请我记住备考或课程信息。删除记忆不会删除原消息。"),13,muted),0,9))));
+        p.Children.Add(M(T(Lang.Get("短期记忆保留 7 天。长期记忆可以随时修正或改为短期。"),13,muted),0,15));
         foreach(var entry in data.ShortMemory.Concat(data.Memories)){
             bool temp=data.ShortMemory.Contains(entry);
-            var edit=ActionBtn("修改",()=>Modal("修改个人记忆",s=>{
+            var edit=ActionBtn(Lang.Get("修改"),()=>Modal(Lang.Get("修改个人记忆"),s=>{
                 var field=Area(entry.Text,60,100);
-                var shortTerm=new CheckBox{IsChecked=temp,Content=T("仅保留 7 天",14,ink),Foreground=B(ink)};
-                s.Add(field,shortTerm,ActionBtn("保存",()=>{
+                var shortTerm=new CheckBox{IsChecked=temp,Content=T(Lang.Get("仅保留 7 天"),14,ink),Foreground=B(ink)};
+                s.Add(field,shortTerm,ActionBtn(Lang.Get("保存"),()=>{
                     string t=field.Text.Trim();
-                    if(t==""||data.Memories.Concat(data.ShortMemory).Any(x=>x!=entry&&x.Text==t)){s.Note.Text="请填写不重复的记忆。";return;}
+                    if(t==""||data.Memories.Concat(data.ShortMemory).Any(x=>x!=entry&&x.Text==t)){s.Note.Text=Lang.Get("请填写不重复的记忆。");return;}
                     data.Memories.Remove(entry);data.ShortMemory.Remove(entry);
                     entry.Text=t;entry.Temporary=shortTerm.IsChecked==true;entry.Time=Store.Now();
                     (entry.Temporary?data.ShortMemory:data.Memories).Insert(0,entry);
                     Save();s.Close();Draw();
                 }));
             },390),false);
-            p.Children.Add(M(Card(Pair(Col(Row(Tag((temp?"短期":"长期")+" · "+entry.Kind),M(T(entry.Time,12,muted),10)),M(T(entry.Text,16),0,8)),Row(edit,Btn(T("删除",14,warn),()=>{data.Memories.Remove(entry);data.ShortMemory.Remove(entry);Save();Draw();})))),0,12));
+            p.Children.Add(M(Card(Pair(Col(Row(Tag((temp?Lang.Get("短期"):Lang.Get("长期"))+" · "+Lang.Get(entry.Kind)),M(T(entry.Time,12,muted),10)),M(T(entry.Text,16),0,8)),Row(edit,Btn(T(Lang.Get("删除"),14,warn),()=>{data.Memories.Remove(entry);data.ShortMemory.Remove(entry);Save();Draw();})))),0,12));
         }
         ShowList(p);
     }

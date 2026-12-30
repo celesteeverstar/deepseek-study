@@ -66,11 +66,11 @@ partial class Study {
     StackPanel EnglishTabs(Button sub){
         Button Tab(string text,int icon,bool active,Action click){
             string color=active?blue:muted;
-            return Btn(Row(Icon(icon,color,17),M(T(text,14,color,active),7)),click,active?white:"Transparent",14,6,active?edge:null);
+            return Btn(Row(Icon(icon,color,17),M(T(text,14,color,active),7)),click,active?white:"Transparent",8,6,active?edge:null);
         }
-        var tabs=Row(Tab("课堂问答",1,!readingPane,()=>{if(pending==null&&readingPane){LeaveReading();Draw();}}),
-            Tab("英语跟读",20,readingPane,()=>{if(!readingPane)BeginReading();}));
-        var tools=Btn(Row(T("听说",13,blue,true),M(Icon(8,blue,14),4)),()=>{},white,8,8,edge);
+        var tabs=Row(Tab(Lang.Get("课堂问答"),1,!readingPane,()=>{if(pending==null&&readingPane){LeaveReading();Draw();}}),
+            Tab(Lang.Get("英语跟读"),20,readingPane,()=>{if(!readingPane)BeginReading();}));
+        var tools=Btn(Row(T(Lang.Get("听说"),13,blue,true),M(Icon(8,blue,14),4)),()=>{},white,8,8,edge);
         tools.Click+=(s,e)=>EnglishMenu(tools);
         return Row(sub,M(Card(tabs,"E9EEFC",3,13,null),10),M(tools,6));
     }
@@ -104,7 +104,7 @@ partial class Study {
     static bool Readable(string s)=>s.Length<=230&&Regex.IsMatch(s,@"[A-Za-z]")&&!Regex.IsMatch(s,@"[^A-Za-z,.!?;:'"" \-]");
     async Task<(string en,string zh)> TranslateLine(string source,CancellationToken token,bool fromLesson=false){
         string raw=NormalizeLine(source);
-        if(raw.Length>230||!Regex.IsMatch(raw,@"[\p{L}\p{N}]"))throw new InvalidOperationException("请输入 230 字以内的单词或短句。");
+        if(raw.Length>230||!Regex.IsMatch(raw,@"[\p{L}\p{N}]"))throw new InvalidOperationException(Lang.Get("请输入 230 字以内的单词或短句。"));
         if(translations.TryGetValue(raw,out var known)&&(!fromLesson||known.en==raw))return known;
         var ready=linesToRead.FirstOrDefault(l=>l.text==raw&&l.translation!="");
         if(ready.translation!=null&&ready.translation!="")return (raw,ready.translation);
@@ -112,7 +112,7 @@ partial class Study {
         token.ThrowIfCancellationRequested();
         string en=(fromLesson||r.Get("lang").StartsWith("en",StringComparison.OrdinalIgnoreCase))&&Readable(raw)?raw:NormalizeLine(r.Get("en"));
         string zh=NormalizeLine(r.Get("zh"));
-        if(!Readable(en)||zh.Length>450||!Regex.IsMatch(zh,@"[\u3400-\u9fff]"))throw new InvalidOperationException("未获得有效的中英文译文，请缩短内容后重试。");
+        if(!Readable(en)||zh.Length>450||!Regex.IsMatch(zh,@"[\u3400-\u9fff]"))throw new InvalidOperationException(Lang.Get("未获得有效的中英文译文，请缩短内容后重试。"));
         return translations[raw]=(en,zh);
     }
     internal FrameworkElement ReadingForm(Action close,Action<CancellationTokenSource> handle){
@@ -127,54 +127,54 @@ partial class Study {
         void Commit(string en,string zh){
             linesToRead.Insert(0,(en,zh,"自选内容"));lineIndex=0;close();Draw();
         }
-        save=ActionBtn("翻译并练习",async ()=>{
+        save=ActionBtn(Lang.Get("翻译并练习"),async ()=>{
             if(job!=null)return;
             job=new CancellationTokenSource();handle(job);
             save.IsEnabled=offline.IsEnabled=input.IsEnabled=false;
-            errorText.Text="正在生成英文和中文释义…";errorText.Foreground=B(blue);
+            errorText.Text=Lang.Get("正在生成英文和中文释义…");errorText.Foreground=B(blue);
             (string en,string zh) pair;
             try{pair=await TranslateLine(input.Text,job.Token);job.Token.ThrowIfCancellationRequested();}
-            catch(Exception e){errorText.Foreground=B(warn);errorText.Text=job.IsCancellationRequested?"翻译已取消。":Ai.Explain(e);return;}
+            catch(Exception e){errorText.Foreground=B(warn);errorText.Text=job.IsCancellationRequested?Lang.Get("翻译已取消。"):Ai.Explain(e);return;}
             finally{job.Dispose();job=null;handle(null);save.IsEnabled=offline.IsEnabled=input.IsEnabled=true;}
             Commit(pair.en,pair.zh);
         });
-        offline=ActionBtn("只练英文原文",()=>{
+        offline=ActionBtn(Lang.Get("只练英文原文"),()=>{
             var s=NormalizeLine(input.Text);
-            if(!Readable(s)){errorText.Text="多语言或数字请用「翻译并练习」。";return;}
+            if(!Readable(s)){errorText.Text=Lang.Get("多语言或数字请用「翻译并练习」。");return;}
             Commit(s,"");
         },false);
         void Count(){count.Text=input.Text.Length+" / 230";offline.Visibility=data.Api()==null?Visibility.Visible:Visibility.Collapsed;}
         input.TextChanged+=(s,e)=>Count();Count();
-        return Col(Pair(T("想练哪一句？",20,ink,true),count),M(T("可以输入中文、英语或其他语言。英文会保留原句，其他语言会译成英文，并附中文释义。",14,muted),0,6,0,12),
-            input,M(T("翻译使用当前教学模型，仅发送这段文字。请勿输入个人隐私。",12,muted),0,8),M(errorText,0,6),
-            M(Row(save,M(offline,8),M(ActionBtn("取消",close,false),8)),0,12));
+        return Col(Pair(T(Lang.Get("想练哪一句？"),20,ink,true),count),M(T(Lang.Get("可以输入中文、英语或其他语言。英文会保留原句，其他语言会译成英文，并附中文释义。"),14,muted),0,6,0,12),
+            input,M(T(Lang.Get("翻译使用当前教学模型，仅发送这段文字。请勿输入个人隐私。"),12,muted),0,8),M(errorText,0,6),
+            M(Row(save,M(offline,8),M(ActionBtn(Lang.Get("取消"),close,false),8)),0,12));
     }
     void EditReading(){
-        var dialog=OptionDialog("自选跟读内容",426);
+        var dialog=OptionDialog(Lang.Get("自选跟读内容"),426);
         CancellationTokenSource running=null;
         dialog.Closing+=(s,e)=>running?.Cancel();
         dialog.Content=Scroll(M(ReadingForm(dialog.Close,x=>running=x),25,23,25,20));
         dialog.ShowDialog();
     }
     static string SoundTip(string issue){
-        if(issue.Contains("/θ/")||issue.Contains("/ð/"))return "舌尖轻放在上下牙之间，让气流从舌尖通过。";
-        if(issue.Contains("/ŋ/"))return "舌后部抬起，气流走鼻腔，结尾别多加一个 /ɡ/。";
-        if(issue.Contains("/ʊ/")||issue.Contains("/uː/"))return "对比 book 和 food，前者嘴唇放松，后者圆唇并拉长。";
-        if(issue.Contains("/ɪ/")||issue.Contains("/iː/"))return "对比 sit 和 seat，先短而松，再把嘴角向两侧拉开。";
-        if(issue.Contains("/v/")||issue.Contains("/f/"))return "上齿轻碰下唇，读 /v/ 时让声带振动。";
-        if(issue.Contains("/æ/"))return "对照 cat 的元音，嘴巴张开，舌尖靠近下齿。";
-        if(issue.Contains("/r/"))return "舌尖略向上，注意不要碰到上颚。";
-        return "先慢速听单词，再把它放回句子里读。";
+        if(issue.Contains("/θ/")||issue.Contains("/ð/"))return Lang.Get("舌尖轻放在上下牙之间，让气流从舌尖通过。");
+        if(issue.Contains("/ŋ/"))return Lang.Get("舌后部抬起，气流走鼻腔，结尾别多加一个 /ɡ/。");
+        if(issue.Contains("/ʊ/")||issue.Contains("/uː/"))return Lang.Get("对比 book 和 food，前者嘴唇放松，后者圆唇并拉长。");
+        if(issue.Contains("/ɪ/")||issue.Contains("/iː/"))return Lang.Get("对比 sit 和 seat，先短而松，再把嘴角向两侧拉开。");
+        if(issue.Contains("/v/")||issue.Contains("/f/"))return Lang.Get("上齿轻碰下唇，读 /v/ 时让声带振动。");
+        if(issue.Contains("/æ/"))return Lang.Get("对照 cat 的元音，嘴巴张开，舌尖靠近下齿。");
+        if(issue.Contains("/r/"))return Lang.Get("舌尖略向上，注意不要碰到上颚。");
+        return Lang.Get("先慢速听单词，再把它放回句子里读。");
     }
     static StackPanel VoiceFeedback(SpeechEngine.Result result,Action<string> repeat){
         var missed=result.words.Where(w=>!string.IsNullOrEmpty(w.issue)).ToArray();
-        var box=Col(Pair(T(missed.Length==0?"这次读得很清楚！":"再听听这 "+missed.Length+" 个词",17,ink,true),
-            Tag("音素匹配度   "+result.score+"%","E6F7F2","147B6D")));
+        var box=Col(Pair(T(missed.Length==0?Lang.Get("这次读得很清楚！"):Lang.Get("再听听这")+" "+missed.Length+" "+Lang.Get("个词"),17,ink,true),
+            Tag(Lang.Get("音素匹配度")+"   "+result.score+"%","E6F7F2","147B6D")));
         foreach(var item in missed){
             var info=Col(Latin(item.word,18,ink,true),Latin(item.issue,15,warn),M(T(SoundTip(item.issue),13,muted),0,3));
-            box.Children.Add(M(Pair(M(info,0,0,12),VoiceStatic("再听一次",()=>repeat(item.word))),0,12));
+            box.Children.Add(M(Pair(M(info,0,0,12),VoiceStatic(Lang.Get("再听一次"),()=>repeat(item.word))),0,12));
         }
-        box.Children.Add(M(T("按美式词典对照，连读、口音和录音环境都会影响结果，仅供练习参考。",12,muted),0,9));
+        box.Children.Add(M(T(Lang.Get("按美式词典对照，连读、口音和录音环境都会影响结果，仅供练习参考。"),12,muted),0,9));
         return box;
     }
     static Button VoiceStatic(string title,Action speak){
@@ -187,28 +187,28 @@ partial class Study {
         var cfg=data.Voice;
         var entry=linesToRead[lineIndex];
         var tabs=EnglishTabs(sub);
-        var settings=VoiceButton("语音设置",5,VoiceSettings);
-        var change=VoiceButton("自选内容",22,EditReading);
-        var header=Pair(tabs,Row(change,M(settings,8)));
+        var settings=VoiceButton(Lang.Get("语音设置"),5,VoiceSettings);
+        var change=VoiceButton(Lang.Get("自选内容"),22,EditReading);
+        var header=Pair(FitRow(tabs),Row(change,M(settings,8)));
         var wordWrap=new WrapPanel();
-        var wordTip=T("点击单词，听它单独怎么读",13,muted);
-        var ipa=Latin("正在标注音标…",20,"314FA7");
-        var message=T("先听示范，再录下自己的声音。",13,muted);
+        var wordTip=T(Lang.Get("点击单词，听它单独怎么读"),13,muted);
+        var ipa=Latin(Lang.Get("正在标注音标…"),20,"314FA7");
+        var message=T(Lang.Get("先听示范，再录下自己的声音。"),13,muted);
         var feedback=Col();var transcript=T("",14,blue);
         transcript.Visibility=Visibility.Collapsed;
         var bar=new ProgressBar{Height=4,Maximum=30,Foreground=B(blue),Background=B(edge),BorderThickness=new Thickness(0),Visibility=Visibility.Collapsed};
         byte[] capture=null;
         var cache=new Dictionary<string,byte[]>();
         Button listen=null,record=null,replay=null,analyse=null,speed=null;
-        var cancel=Btn(T("取消",13,blue,true),()=>pending?.Cancel(),light,10,4);
+        var cancel=Btn(T(Lang.Get("取消"),13,blue,true),()=>pending?.Cancel(),light,10,4);
         void Step(int by){
             if(pending!=null||mic!=null)return;
             lineIndex=(lineIndex+by+linesToRead.Count)%linesToRead.Count;Draw();
         }
-        var prev=Btn(Icon(12,blue,16),()=>Step(-1),white,8,6,edge);prev.ToolTip="上一句";
-        var next=Btn(Row(T("下一句",13,blue,true),M(Icon(7,blue,16),6)),()=>Step(1),white,10,5,edge);
+        var prev=Btn(Icon(12,blue,16),()=>Step(-1),white,8,6,edge);prev.ToolTip=Lang.Get("上一句");
+        var next=Btn(Row(T(Lang.Get("下一句"),13,blue,true),M(Icon(7,blue,16),6)),()=>Step(1),white,10,5,edge);
         var pager=Row(prev,M(T((lineIndex+1)+" / "+linesToRead.Count,13,muted,true),10,0,10),next);
-        var tag=Row(Tag(entry.source,"F8FBFF",blue),M(Icon(21,blue,16),13),M(T(cfg.VoiceName(),13,"405EAC",true),6));
+        var tag=Row(Tag(Lang.Get(entry.source),"F8FBFF",blue),M(Icon(21,blue,16),13),M(T(Lang.Get(cfg.VoiceName()),13,"405EAC",true),6));
         var phrase=Latin(entry.text,entry.text.Length>60?23:29,ink,true);
         var sentence=Col(tag,M(phrase,0,10,0,2),ipa);
         var chinese=T(entry.translation,16,"354875");
@@ -218,11 +218,11 @@ partial class Study {
         var visual=Card(Pair(M(sentence,24,16,0,18),M(pose,0,-5,12,-15)),light,0,17,null);
         if(!Night)visual.Background=ReadingSky();visual.ClipToBounds=true;
         Button bookmark=null;
-        bookmark=Btn(Row(Icon(9,blue,15),M(T("收生词",13,blue,true),4)),()=>{
+        bookmark=Btn(Row(Icon(9,blue,15),M(T(Lang.Get("收生词"),13,blue,true),4)),()=>{
             var words=Regex.Matches(entry.text,@"[A-Za-z]+(?:['’][A-Za-z]+)*").Cast<Match>().Select(m=>m.Value).Distinct(StringComparer.OrdinalIgnoreCase);
             Menu(bookmark,words,AddWord);
         },light,9,6);
-        var wordsHeader=Pair(Row(T("逐词听读",17,ink,true),M(bookmark,12)),pager);
+        var wordsHeader=Pair(Row(T(Lang.Get("逐词听读"),17,ink,true),M(bookmark,12)),pager);
         var wordsCard=Card(Col(wordsHeader,M(wordWrap,0,11,0,0),wordTip),white,16);
         var wordButtons=new List<Button>();
         void Info(string value,bool bad=false){
@@ -235,27 +235,27 @@ partial class Study {
             replay.IsEnabled=analyse.IsEnabled=idle&&capture!=null;
             cancel.Visibility=pending==null?Visibility.Collapsed:Visibility.Visible;
             bar.Visibility=mic==null?Visibility.Collapsed:Visibility.Visible;
-            ((TextBlock)((StackPanel)record.Content).Children[1]).Text=mic!=null?"结束录音":capture==null?"开始跟读":"再读一次";
+            ((TextBlock)((StackPanel)record.Content).Children[1]).Text=mic!=null?Lang.Get("结束录音"):capture==null?Lang.Get("开始跟读"):Lang.Get("再读一次");
             record.Background=B(mic==null?blue:"C64153");record.BorderBrush=record.Background;
         }
         async Task Run(Func<CancellationToken,Task> action){
             if(pending!=null||mic!=null)return;
             StopSound();pending=new CancellationTokenSource();Ready();
             try{await action(pending.Token);}
-            catch(Exception e){Info(pending.IsCancellationRequested?"已取消。":Ai.Explain(e),true);}
+            catch(Exception e){Info(pending.IsCancellationRequested?Lang.Get("已取消。"):Ai.Explain(e),true);}
             finally{pending.Dispose();pending=null;Ready();}
         }
         async void TranslateClass(){
-            chinese.Text="正在翻译中文…";
+            chinese.Text=Lang.Get("正在翻译中文…");
             await Run(async token=>{
                 var pair=await TranslateLine(entry.text,token,true);
                 token.ThrowIfCancellationRequested();
                 chinese.Text=pair.zh;
                 linesToRead[lineIndex]=(entry.text,pair.zh,entry.source);
             });
-            if(chinese.Text=="正在翻译中文…"){
-                chinese.Text="中文翻译暂不可用";
-                Button retry=null;retry=Btn(T("重试翻译",13,blue,true),()=>{if(pending!=null||mic!=null)return;sentence.Children.Remove(retry);TranslateClass();},white,8,4);
+            if(chinese.Text==Lang.Get("正在翻译中文…")){
+                chinese.Text=Lang.Get("中文翻译暂不可用");
+                Button retry=null;retry=Btn(T(Lang.Get("重试翻译"),13,blue,true),()=>{if(pending!=null||mic!=null)return;sentence.Children.Remove(retry);TranslateClass();},white,8,4);
                 retry.HorizontalAlignment=H.Left;sentence.Children.Add(retry);
             }
         }
@@ -263,14 +263,14 @@ partial class Study {
             await Run(async token=>{
                 string key=text+"|"+readSpeed;
                 if(!cache.TryGetValue(key,out var clip)){
-                    Info("正在本机生成示范发音…");
+                    Info(Lang.Get("正在本机生成示范发音…"));
                     var r=await SpeechEngine.Local(cfg,text,null,token,speed:readSpeed);
                     clip=Convert.FromBase64String(r.audio);
                     if(cache.Count>=20)cache.Clear();
                     cache[key]=clip;
                 }
                 token.ThrowIfCancellationRequested();PlayAudio(clip);
-                Info(text==entry.text?"正在播放示范。听一遍，试着模仿重音和节奏。":"正在播放单词   "+text);
+                Info(text==entry.text?Lang.Get("正在播放示范。听一遍，试着模仿重音和节奏。"):Lang.Get("正在播放单词")+"   "+text);
             });
         }
         async void ShowIPA(bool first=false){
@@ -283,21 +283,21 @@ partial class Study {
                     title.HorizontalAlignment=H.Center;
                     var ip=Latin(w.ipa,16,"3C5DAF");ip.HorizontalAlignment=H.Center;
                     var tile=Btn(Col(title,M(ip,0,3)),()=>Hear(w.word),"F2F6FF",13,8,"E4ECFC");
-                    tile.MinWidth=81;tile.MaxWidth=260;tile.ToolTip="听 "+w.word+" 的单词发音";
+                    tile.MinWidth=81;tile.MaxWidth=260;tile.ToolTip=Lang.Get("听")+" "+w.word+" "+Lang.Get("的单词发音");
                     wordButtons.Add(tile);
                     wordWrap.Children.Add(M(tile,0,0,8,7));
                 }
             });
             if(first&&entry.translation==""&&entry.source=="课堂例句"&&readingPane&&data.Api()!=null)TranslateClass();
             if(wordButtons.Count==0){
-                ipa.Text="音标暂时不可用";
-                wordWrap.Children.Add(ActionBtn("重试标注",()=>{wordWrap.Children.Clear();Info("正在读取本地音标…");ShowIPA();},false));
+                ipa.Text=Lang.Get("音标暂时不可用");
+                wordWrap.Children.Add(ActionBtn(Lang.Get("重试标注"),()=>{wordWrap.Children.Clear();Info(Lang.Get("正在读取本地音标…"));ShowIPA();},false));
             }
         }
         async void Assess(){
             if(capture==null)return;
             await Run(async token=>{
-                Info("正在本机逐词检测…");feedback.Children.Clear();transcript.Visibility=Visibility.Collapsed;
+                Info(Lang.Get("正在本机逐词检测…"));feedback.Children.Clear();transcript.Visibility=Visibility.Collapsed;
                 string warning="";
                 try{
                     var r=await SpeechEngine.Local(cfg,entry.text,capture,token);
@@ -312,27 +312,27 @@ partial class Study {
                             var w=r.words[i];var tile=wordButtons[i];
                             bool good=string.IsNullOrEmpty(w.issue);
                             tile.Background=B(good?"EAFAF4":"FFF4E2");tile.BorderBrush=B(good?"B9E7D9":"F5CA82");
-                            tile.ToolTip=good?"已匹配":w.issue;
+                            tile.ToolTip=good?Lang.Get("已匹配"):w.issue;
                         }
-                        wordTip.Text="浅绿已匹配，橙色词可以再听一遍";
+                        wordTip.Text=Lang.Get("浅绿已匹配，橙色词可以再听一遍");
                     }
                     feedback.UpdateLayout();
                     feedback.BringIntoView(new Rect(0,0,feedback.ActualWidth,Math.Min(feedback.ActualHeight,250)));
                 }catch(Exception e) when(cfg.Remote()&&!token.IsCancellationRequested){warning=Ai.Explain(e);}
                 if(cfg.Remote()){
                     var address=SpeechEngine.TranscriptionUrl(cfg.Url);
-                    if(MessageBox.Show(this,"将本次英语录音发送给 "+address.Host+"（"+cfg.Model+"）转写，可能产生费用。是否继续？","确认云端识音",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
-                        Info("正在请求云端识音…");
-                        transcript.Text="云端听到的内容    "+await SpeechEngine.Transcribe(cfg,capture,token);
+                    if(MessageBox.Show(this,Lang.Get("将本次英语录音发送给")+" "+address.Host+"（"+cfg.Model+Lang.Get("）转写，可能产生费用。是否继续？"),Lang.Get("确认云端识音"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
+                        Info(Lang.Get("正在请求云端识音…"));
+                        transcript.Text=Lang.Get("云端听到的内容")+"    "+await SpeechEngine.Transcribe(cfg,capture,token);
                         transcript.Visibility=Visibility.Visible;
                     }
                 }
-                Info(warning==""?"检测结束。可以对照示范，再读一次。":warning,warning!="");
+                Info(warning==""?Lang.Get("检测结束。可以对照示范，再读一次。"):warning,warning!="");
             });
         }
         void Finish(){
             recordTimer?.Stop();recordTimer=null;
-            try{capture=mic.Finish();Info("录音已完成。可以回放，或点「检测发音」查看逐词反馈。");}
+            try{capture=mic.Finish();Info(Lang.Get("录音已完成。可以回放，或点「检测发音」查看逐词反馈。"));}
             catch(Exception ex){Info(ex.Message,true);}
             finally{mic?.Dispose();mic=null;Ready();}
         }
@@ -342,38 +342,38 @@ partial class Study {
             StopSound();
             try{
                 mic=new Microphone();capture=null;feedback.Children.Clear();transcript.Visibility=Visibility.Collapsed;
-                wordTip.Text="点击单词，听它单独怎么读";
+                wordTip.Text=Lang.Get("点击单词，听它单独怎么读");
                 foreach(var tile in wordButtons){
-                    tile.Background=B("F2F6FF");tile.BorderBrush=B("E4ECFC");tile.ToolTip="点击听读";
+                    tile.Background=B("F2F6FF");tile.BorderBrush=B("E4ECFC");tile.ToolTip=Lang.Get("点击听读");
                 }
                 bar.Value=0;
-                var clock=Stopwatch.StartNew();Info("录音中，请朗读上面的英文。");
+                var clock=Stopwatch.StartNew();Info(Lang.Get("录音中，请朗读上面的英文。"));
                 recordTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(160)};
                 recordTimer.Tick+=(s,e)=>{
                     if(mic==null)return;
                     bar.Value=clock.Elapsed.TotalSeconds;
-                    Info("正在录音    "+(int)clock.Elapsed.TotalSeconds+" / 30 秒    ·    读完后点「结束录音」");
+                    Info(Lang.Get("正在录音")+"    "+(int)clock.Elapsed.TotalSeconds+" "+Lang.Get("/ 30 秒    ·    读完后点「结束录音」"));
                     if(clock.Elapsed.TotalSeconds>=30)Finish();
                 };
                 recordTimer.Start();Ready();
             }catch(Exception ex){StopVoice();Info(ex.Message,true);Ready();}
         }
-        listen=VoiceButton("听示范",18,()=>Hear(entry.text));
-        var speedText=T(readSpeed==1?"正常":"慢速",13,blue,true);
+        listen=VoiceButton(Lang.Get("听示范"),18,()=>Hear(entry.text));
+        var speedText=T(readSpeed==1?Lang.Get("正常"):Lang.Get("慢速"),13,blue,true);
         speed=Btn(Row(speedText,M(Icon(8,blue,14),4)),()=>{
-            Menu(speed,new[]{"正常  1.0×","慢速  0.75×"},s=>{StopSound();readSpeed=s.StartsWith("正常")?1:.75;speedText.Text=readSpeed==1?"正常":"慢速";Info("语速已调整，点击示范或单词试听。");});
+            Menu(speed,new[]{"正常  1.0×","慢速  0.75×"},s=>{StopSound();readSpeed=s.StartsWith("正常")?1:.75;speedText.Text=readSpeed==1?Lang.Get("正常"):Lang.Get("慢速");Info(Lang.Get("语速已调整，点击示范或单词试听。"));},true);
         },light,10,10);
-        record=VoiceButton("开始跟读",19,Toggle,true);
-        replay=VoiceButton("回放",20,()=>{try{PlayAudio(capture);Info("正在回放你的录音。");}catch{Info("播放失败，请检查输出设备。",true);}});
-        analyse=VoiceButton("检测发音",21,Assess);
+        record=VoiceButton(Lang.Get("开始跟读"),19,Toggle,true);
+        replay=VoiceButton(Lang.Get("回放"),20,()=>{try{PlayAudio(capture);Info(Lang.Get("正在回放你的录音。"));}catch{Info(Lang.Get("播放失败，请检查输出设备。"),true);}});
+        analyse=VoiceButton(Lang.Get("检测发音"),21,Assess);
         var controls=new WrapPanel();
         foreach(var b in new[]{listen,speed,record,replay,analyse})controls.Children.Add(M(b,0,0,9,5));
         var tools=Card(Col(controls,M(Pair(message,cancel),2,5),M(bar,0,5),transcript),white,15);
-        var tips=Col(T("ˈ 放在重读音节前，ˌ 表示次重音，ː 表示前面的音要读长一些。",14,ink),
-            M(T("例如 reading /ˈriːdɪŋ/，重读前半部分。整句可能有弱读或连读，和单独读一个词时稍有不同。",14,muted),0,5));
-        var help=new Expander{Header="音标怎么看？",Content=M(tips,20,6,0,8),Foreground=B(blue)};
+        var tips=Col(T(Lang.Get("ˈ 放在重读音节前，ˌ 表示次重音，ː 表示前面的音要读长一些。"),14,ink),
+            M(T(Lang.Get("例如 reading /ˈriːdɪŋ/，重读前半部分。整句可能有弱读或连读，和单独读一个词时稍有不同。"),14,muted),0,5));
+        var help=new Expander{Header=Lang.Get("音标怎么看？"),Content=M(tips,20,6,0,8),Foreground=B(blue)};
         var panel=Col(visual,M(tools,0,12),M(wordsCard,0,12),feedback,M(help,0,13),
-            M(T(cfg.Remote()?"确认后才会上传录音转写。离开练习会清除录音。":"录音仅在本机处理，换句或离开练习后清除。",12,muted),3,8));
+            M(T(cfg.Remote()?Lang.Get("确认后才会上传录音转写。离开练习会清除录音。"):Lang.Get("录音仅在本机处理，换句或离开练习后清除。"),12,muted),3,8));
         body.Children.Add(Between(M(header,32,0,32,14),Scroll(M(panel,32,0,32,24))));
         Ready();ShowIPA(true);
     }

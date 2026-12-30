@@ -24,6 +24,7 @@ public class QuizItem {
     public bool Correct()=>Answered()&&(Written()?Passed==true:answer==Value());
     public bool Wrong()=>Answered()&&!Correct()&&(!Written()||Passed==false);
     public string Remark()=>string.IsNullOrWhiteSpace(Note)?"":"备注：（"+Note.Trim()+"）";
+    public string DisplayRemark()=>string.IsNullOrWhiteSpace(Note)?"":Lang.Format("备注：（{0}）",Note.Trim());
     public string Reply()=>(Blank()?"未作答":Value())+(Remark()==""?"":"\n"+Remark());
     public void CopyChoice(QuizItem source){Pick=source.Pick;Response=source.Response;}
     public bool Valid(){
@@ -87,7 +88,7 @@ static class Exams {
         try{
             int a=s.IndexOf('{'),b=s.LastIndexOf('}');
             return Json().Deserialize<T>(s.Substring(a,b-a+1));
-        }catch{throw new InvalidOperationException("模型返回的试卷格式不完整。请重试，已有进度已保留。");}
+        }catch{throw new InvalidOperationException(Lang.Get("模型返回的试卷格式不完整。请重试，已有进度已保留。"));}
     }
     static bool TextOk(string x)=>!string.IsNullOrWhiteSpace(x)&&x.Length<=900;
     public static async Task Generate(Data d,Paper p,CancellationToken ct){
@@ -112,21 +113,21 @@ static class Exams {
         var batch=Parse<QuizBatch>(reply.Text);var items=batch?.items;
         if(decide){
             if(batch==null||batch.total<(p.Initial?areas.Length:5)||batch.total>(p.Initial?16:30))
-                throw new InvalidOperationException("未收到有效的 AI 题量，请重试。");
+                throw new InvalidOperationException(Lang.Get("未收到有效的 AI 题量，请重试。"));
             n=p.Initial?batch.total:Math.Min(10,batch.total);
         }
         if(items!=null)foreach(var item in items)item?.Prepare();
         if(items==null||items.Length!=n||items.Any(i=>i==null||!areas.Contains(i.subject)||!TextOk(i.topic)||!TextOk(i.q)||!TextOk(i.why)||!i.Valid())||
            (p.Initial&&areas.Any(a=>!items.Any(i=>i.subject==a)))||
            p.Items.Concat(items).Select(i=>i.q.Trim()).Distinct().Count()!=p.Items.Count+n)
-            throw new InvalidOperationException("本批有重复、缺项、答案或题量格式不符。请重新生成本批。");
+            throw new InvalidOperationException(Lang.Get("本批有重复、缺项、答案或题量格式不符。请重新生成本批。"));
         if(decide)p.Size=batch.total;
         p.Items.AddRange(items);p.Model=reply.Model;
         Store.Write(d);
     }
     public static async Task Grade(Data d,Paper p,CancellationToken ct){
         if(p.Result!=null||p.Answered()==0||p.Items.Count!=p.Size||p.Initial&&p.Items.Any(x=>x.Blank()))
-            throw new InvalidOperationException("还没有实际作答，或初测有漏题。");
+            throw new InvalidOperationException(Lang.Get("还没有实际作答，或初测有漏题。"));
         p.Locked=true;Store.Write(d);
         var areas=p.Areas();
         var answers=p.Items.Select((i,k)=>new{no=k+1,i.subject,i.topic,i.type,i.q,i.options,i.answer,
@@ -138,11 +139,11 @@ static class Exams {
         ct.ThrowIfCancellationRequested();
         var r=Parse<Review>(reply.Text);
         if(!TextOk(r?.summary)||r.plans==null||r.plans.Length!=areas.Length||r.plans.Any(x=>x==null||!TextOk(x.topic)||!TextOk(x.why)||!TextOk(x.goal)||!TextOk(x.question)))
-            throw new InvalidOperationException("学习建议不完整，请重新分析，无需重答。");
+            throw new InvalidOperationException(Lang.Get("学习建议不完整，请重新分析，无需重答。"));
         var marks=r.marks??Array.Empty<Mark>();
         var required=answers.Where(x=>!x.correct.HasValue).Select(x=>x.no);
         if(marks.Any(m=>m==null||!m.correct.HasValue||!TextOk(m.feedback))||!marks.Select(m=>m.no).OrderBy(x=>x).SequenceEqual(required))
-            throw new InvalidOperationException("文字题批改不完整，已保留原答案，请重试分析。");
+            throw new InvalidOperationException(Lang.Get("文字题批改不完整，已保留原答案，请重试分析。"));
         foreach(var m in marks){var item=p.Items[m.no-1];item.Passed=m.correct;item.Feedback=m.feedback;}
         r.marks=null;
         var records=new List<Lesson>();
@@ -181,10 +182,10 @@ partial class Study {
         paper=data.Papers.FirstOrDefault(x=>x.Initial&&x.Grade==data.Grade);
         if(paper!=null){ShowPaper();return;}
         p.Children.Add(WelcomeSteps(data.Api()==null?3:4));
-        var beginBox=Col(Tag(Learning.Grades[data.Grade-1]),M(T("先看看哪些知识已经会了",23,ink,true),0,16,0,6),
-            T((data.Grade>12?"覆盖四个专项":data.Grade<=2?"覆盖语文和数学":"覆盖语文、数学和英语")+"，由 AI 决定题量和题型。只测一次，不会的题可以标记「暂时不会」。",15,muted),
-            M(T("答题进度会自动保存。提交后可以在「考试」里查看结果。",14,muted),0,9),
-            M(ActionBtn(data.Api()==null?"设置密钥":"开始基础测评",()=>{if(data.Api()==null)Go(5);else CreatePaper(true);},true,7),0,22));
+        var beginBox=Col(Tag(Lang.Get(Learning.Grades[data.Grade-1])),M(T(Lang.Get("先看看哪些知识已经会了"),23,ink,true),0,16,0,6),
+            T((data.Grade>12?Lang.Get("覆盖四个专项"):data.Grade<=2?Lang.Get("覆盖语文和数学"):Lang.Get("覆盖语文、数学和英语"))+Lang.Get("，由 AI 决定题量和题型。只测一次，不会的题可以标记「暂时不会」。"),15,muted),
+            M(T(Lang.Get("答题进度会自动保存。提交后可以在「考试」里查看结果。"),14,muted),0,9),
+            M(ActionBtn(data.Api()==null?Lang.Get("设置密钥"):Lang.Get("开始基础测评"),()=>{if(data.Api()==null)Go(5);else CreatePaper(true);},true,7),0,22));
         p.Children.Add(Card(Pair(beginBox,Pose(Alternate?11:8,185)),"EAF1FF",24,16,null));ShowList(p);
     }
     void Tests(){
@@ -192,19 +193,19 @@ partial class Study {
         var subjects=Learning.Subjects(data.Grade);
         if(!subjects.Contains(examSubject))examSubject=subjects[0];
         var p=Col();
-        var design=Col(T("科目综合检测",21,ink,true),M(T("AI 根据近期表现选择题型和题量（5 至 30 题）。也可以指定题量，交卷后逐题解析并更新计划。",14,muted),0,5,0,18));
+        var design=Col(T(Lang.Get("科目综合检测"),21,ink,true),M(T(Lang.Get("AI 根据近期表现选择题型和题量（5 至 30 题）。也可以指定题量，交卷后逐题解析并更新计划。"),14,muted),0,5,0,18));
         var options=Row(Choose(examSubject,subjects,s=>{examSubject=s;Draw();}),M(Choose(examLength==0?"AI 决定":examLength+" 题",new[]{"AI 决定","10 题","20 题","30 题"},s=>{examLength=s=="AI 决定"?0:int.Parse(s.Split(' ')[0]);Draw();}),10));
         var active=data.Papers.FirstOrDefault(x=>!x.Initial&&x.Grade==data.Grade&&x.Subject==examSubject&&x.Result==null);
-        design.Children.Add(Pair(options,ActionBtn(active==null?"生成试卷":"继续试卷",()=>{
+        design.Children.Add(Pair(FitRow(options),ActionBtn(active==null?Lang.Get("生成试卷"):Lang.Get("继续试卷"),()=>{
             if(data.Api()==null){Go(5);return;}
             if(active==null)CreatePaper(false);else{paper=active;Draw();}
         },true,7)));
         p.Children.Add(Card(design,"EAF1FF",22,16,null));
-        p.Children.Add(M(T("试卷记录",18,ink,true),0,22,0,10));
+        p.Children.Add(M(T(Lang.Get("试卷记录"),18,ink,true),0,22,0,10));
         foreach(var entry in data.Papers.Where(x=>x.Grade==data.Grade&&(!x.Initial||x.Result!=null))){
-            string info=entry.Result!=null?$"答对 {entry.Right()} / {entry.Size}":entry.Locked?"等待分析":entry.Items.Count<entry.Size?"出题未完成":$"已作答 {entry.Answered()} / {entry.Size}";
-            var left=Col(T(entry.Title()+"    "+info,15,ink,true),M(T(Learning.Grades[entry.Grade-1]+"   ·   "+entry.Time,13,muted),0,6));
-            p.Children.Add(M(Card(Pair(left,ActionBtn(entry.Result==null?"继续":"查看解析",()=>{paper=entry;paperError="";Draw();},false,7))),0,0,0,12));
+            string info=entry.Result!=null?Lang.Format("答对 {0} / {1}",entry.Right(),entry.Size):entry.Locked?Lang.Get("等待分析"):entry.Items.Count<entry.Size?Lang.Get("出题未完成"):Lang.Format("已作答 {0} / {1}",entry.Answered(),entry.Size);
+            var left=Col(T(Lang.PaperName(entry)+"    "+info,15,ink,true),M(T(Lang.Get(Learning.Grades[entry.Grade-1])+"   ·   "+entry.Time,13,muted),0,6));
+            p.Children.Add(M(Card(Pair(left,ActionBtn(entry.Result==null?Lang.Get("继续"):Lang.Get("查看解析"),()=>{paper=entry;paperError="";Draw();},false,7))),0,0,0,12));
         }
         ShowList(p);
     }
@@ -221,81 +222,81 @@ partial class Study {
         pending=new CancellationTokenSource();paperError="";
         try{
             if(grade){
-                working="正在分析答题情况，安排接下来的学习…";Draw();
+                working=Lang.Get("正在分析答题情况，安排接下来的学习…");Draw();
                 await Exams.Grade(data,p,pending.Token);reported=p.ReviewModel;
             }else{
                 while(p.Items.Count<p.Size){
-                    working=p.Adaptive&&p.Items.Count==0?"AI 正在确定题量并生成首批试题…":$"正在生成试题   {p.Items.Count} / {p.Size}";Draw();
+                    working=p.Adaptive&&p.Items.Count==0?Lang.Get("AI 正在确定题量并生成首批试题…"):Lang.Format("正在生成试题   {0} / {1}",p.Items.Count,p.Size);Draw();
                     await Exams.Generate(data,p,pending.Token);reported=p.Model;
                 }
             }
             verified=data.Api();
-        }catch(Exception ex){paperError=pending.IsCancellationRequested?"已暂停，可以从这里继续。":ex is System.IO.IOException?"保存失败，请检查磁盘空间。":Ai.Explain(ex);}
+        }catch(Exception ex){paperError=pending.IsCancellationRequested?Lang.Get("已暂停，可以从这里继续。"):ex is System.IO.IOException?Lang.Get("保存失败，请检查磁盘空间。"):Ai.Explain(ex);}
         finally{pending.Dispose();pending=null;working="";if(p.Result!=null)page=6;Draw();}
     }
     void ShowPaper(){
         var p=paper;
         var list=Col();
-        var heading=Row(T(p.Title(),19,ink,true),M(Tag(Learning.Grades[p.Grade-1]),12));
-        var back=ActionBtn("返回考试",()=>{FlushAnswers();paper=null;paperError="";Draw();},false,12);
+        var heading=Row(T(Lang.PaperName(p),19,ink,true),M(Tag(Lang.Get(Learning.Grades[p.Grade-1])),12));
+        var back=ActionBtn(Lang.Get("返回考试"),()=>{FlushAnswers();paper=null;paperError="";Draw();},false,12);
         back.Visibility=initial||pending!=null?Visibility.Collapsed:Visibility.Visible;
-        var top=M(Pair(heading,back),32,0,32,14);
+        var top=M(Pair(FitRow(heading),back),32,0,32,14);
         if(pending!=null||p.Items.Count<p.Size||p.Locked&&p.Result==null){
             bool retryGrade=p.Locked;
-            var b=Col(T(pending!=null?working:retryGrade?"答卷已提交，等待分析":"试卷还没生成完",18,ink,true));
+            var b=Col(T(pending!=null?working:retryGrade?Lang.Get("答卷已提交，等待分析"):Lang.Get("试卷还没生成完"),18,ink,true));
             if(pending!=null)b.Children.Add(M(new ProgressBar{IsIndeterminate=true,Height=4,Foreground=B(blue)},0,17));
             if(paperError!="")b.Children.Add(M(T(paperError,14,warn),0,12));
-            b.Children.Add(M(pending!=null?ActionBtn("取消请求",()=>pending?.Cancel(),false):ActionBtn(retryGrade?"重试分析":"继续生成",()=>ProcessPaper(retryGrade),true,7),0,18));
+            b.Children.Add(M(pending!=null?ActionBtn(Lang.Get("取消请求"),()=>pending?.Cancel(),false):ActionBtn(retryGrade?Lang.Get("重试分析"):Lang.Get("继续生成"),()=>ProcessPaper(retryGrade),true,7),0,18));
             body.Children.Add(Between(top,Scroll(M(Card(b),32,0,32,24))));return;
         }
         bool closed=p.Result!=null;
         var sc=Scroll(M(list,32,0,32,15));
         var status=T("",14,ink,true);
-        var submit=ActionBtn("提交试卷",()=>{
+        var submit=ActionBtn(Lang.Get("提交试卷"),()=>{
             if(p.Answered()==0||p.Initial&&p.Items.Any(x=>x.Blank()))return;
-            if(MessageBox.Show(this,$"实际作答 {p.Answered()} / {p.Size} 题。提交后不能修改，确定交卷吗？","确认交卷",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)ProcessPaper(true);
+            if(MessageBox.Show(this,Lang.Format("实际作答 {0} / {1} 题。提交后不能修改，确定交卷吗？",p.Answered(),p.Size),Lang.Get("确认交卷"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)ProcessPaper(true);
         },true,10);
         void Progress(){
             int unanswered=p.Items.Count(x=>x.Blank()),skip=p.Items.Count(x=>x.Pick==4);
-            status.Text=$"已作答 {p.Answered()} / {p.Size}    未答 {unanswered}    暂时不会 {skip}";
+            status.Text=Lang.Format("已作答 {0} / {1}    未答 {2}    暂时不会 {3}",p.Answered(),p.Size,unanswered,skip);
             submit.IsEnabled=p.Answered()>0&&(!p.Initial||unanswered==0);
         }
         Progress();
         if(closed){
-            var panel=Col(Pair(T($"答对 {p.Right()} / {p.Size} 题",22,ink,true),Tag("正确率 "+Math.Round(100.0*p.Right()/p.Size)+"%")),M(status,0,5),M(T(p.Result.summary,15),0,12));
+            var panel=Col(Pair(T(Lang.Format("答对 {0} / {1} 题",p.Right(),p.Size),22,ink,true),Tag(Lang.Get("正确率")+" "+Math.Round(100.0*p.Right()/p.Size)+"%")),M(status,0,5),M(T(p.Result.summary,15),0,12));
             for(int i=0;i<p.Result.plans.Length;i++){
                 var n=p.Result.plans[i];
-                panel.Children.Add(M(T(p.Areas()[i]+"  ·  "+n.topic+"   "+n.goal,14,blue,true),0,10));
+                panel.Children.Add(M(T(Lang.Get(p.Areas()[i])+"  ·  "+n.topic+"   "+n.goal,14,blue,true),0,10));
             }
-            panel.Children.Add(M(Short("命题  "+p.Model+"      分析  "+p.ReviewModel,12,muted),0,12));
-            panel.Children.Add(M(ActionBtn("查看学习计划",()=>Go(2),true,7),0,14));
+            panel.Children.Add(M(Short(Lang.Get("命题")+"  "+p.Model+"      "+Lang.Get("分析")+"  "+p.ReviewModel,12,muted),0,12));
+            panel.Children.Add(M(ActionBtn(Lang.Get("查看学习计划"),()=>Go(2),true,7),0,14));
             list.Children.Add(M(Card(panel,light,20,16,null),0,0,0,13));
-        }else list.Children.Add(M(T(p.Initial?"每题请按题型作答或标记「暂时不会」，至少实际回答一题。":"答案自动保存。文字题由 AI 批改，至少回答一题才可交卷。",13,muted),0,0,0,12));
+        }else list.Children.Add(M(T(p.Initial?Lang.Get("每题请按题型作答或标记「暂时不会」，至少实际回答一题。"):Lang.Get("答案自动保存。文字题由 AI 批改，至少回答一题才可交卷。"),13,muted),0,0,0,12));
         var unansweredCards=new Dictionary<QuizItem,Border>();
         int index=0;
         foreach(var q in p.Items){
             string title=$"{++index}.  {q.q}";
-            var card=Col(Row(Tag(q.subject),M(Tag(q.type,light,blue),7)),M(T(title,16,ink,true),0,9,0,10));
+            var card=Col(Row(Tag(Lang.Get(q.subject)),M(Tag(Lang.Get(q.type),light,blue),7)),M(T(title,16,ink,true),0,9,0,10));
             if(Learning.MathSubject(p.Grade,q.subject))AddMath(card,q.q);
             var picks=Col();
             if(q.Written()){
                 if(closed){
-                    picks.Children.Add(T("你的答案    "+(q.Blank()?"未作答":q.Value()),15));
-                    picks.Children.Add(M(T("参考答案    "+q.answer,14,"12744D"),0,8));
-                    if(q.Answered())picks.Children.Add(M(T("批改意见    "+q.Feedback,14,blue),0,8));
+                    picks.Children.Add(T(Lang.Get("你的答案")+"    "+(q.Blank()?Lang.Get("未作答"):q.Pick==4?Lang.Get("暂时不会"):q.Value()),15));
+                    picks.Children.Add(M(T(Lang.Get("参考答案")+"    "+q.answer,14,"12744D"),0,8));
+                    if(q.Answered())picks.Children.Add(M(T(Lang.Get("批改意见")+"    "+q.Feedback,14,blue),0,8));
                 }else{
                     var input=Field(q.Response,4000);
                     input.AcceptsReturn=true;input.TextWrapping=TextWrapping.Wrap;
                     input.MinHeight=q.type=="填空"?45:q.type=="写作"?165:82;
                     input.MaxHeight=310;input.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
                     input.VerticalContentAlignment=VerticalAlignment.Top;
-                    input.ToolTip="在这里写答案，最多 4000 个字符。";
+                    input.ToolTip=Lang.Get("在这里写答案，最多 4000 个字符。");
                     input.IsEnabled=q.Pick!=4;
                     Button skip=null;
-                    skip=ActionBtn(q.Pick==4?"取消暂时不会":"暂时不会",()=>{
+                    skip=ActionBtn(q.Pick==4?Lang.Get("取消暂时不会"):Lang.Get("暂时不会"),()=>{
                         if(q.Answered())return;
                         q.Pick=q.Pick==4?-1:4;
-                        ((TextBlock)((StackPanel)skip.Content).Children[0]).Text=q.Pick==4?"取消暂时不会":"暂时不会";
+                        ((TextBlock)((StackPanel)skip.Content).Children[0]).Text=q.Pick==4?Lang.Get("取消暂时不会"):Lang.Get("暂时不会");
                         input.IsEnabled=q.Pick!=4;
                         Progress();Save();
                     },false);
@@ -315,10 +316,10 @@ partial class Study {
                         int id=k==q.options.Length?4:k;
                         string letter=id==4?"":"ABCD"[id].ToString();
                         bool selected=id==4?q.Pick==4:multi?q.Response.Contains(letter):q.Pick==id;
-                        string label=id==4?"暂时不会":letter+"    "+q.options[id];
+                        string label=id==4?Lang.Get("暂时不会"):letter+"    "+(q.type=="判断"&&(q.options[id]=="正确"||q.options[id]=="错误")?Lang.Get(q.options[id]):q.options[id]);
                         if(closed){
                             bool answer=q.answer.Contains(letter);
-                            picks.Children.Add(M(T(label+(answer?"    ✓ 正确答案":"")+(selected?"    你的选择":""),14,answer?"12744D":selected?warn:ink,selected||answer),4,4));
+                            picks.Children.Add(M(T(label+(answer?"    "+Lang.Get("✓ 正确答案"):"")+(selected?"    "+Lang.Get("你的选择"):""),14,answer?"12744D":selected?warn:ink,selected||answer),4,4));
                         }else{
                             var pick=Btn(T((multi&&id!=4?(selected?"☑   ":"☐   "):(selected?"●   ":"○   "))+label,14,selected?blue:ink,selected),()=>{
                                 if(multi&&id!=4){
@@ -334,24 +335,24 @@ partial class Study {
                 Options();
             }
             card.Children.Add(picks);
-            if(closed&&q.Remark()!="")card.Children.Add(M(T(q.Remark(),14,muted),0,9));
-            if(closed)card.Children.Add(M(T((q.Blank()?"未作答":q.Pick==4?"暂时不会":q.Correct()?"答对了":"还需巩固")+"  ·  "+q.why,14,q.Correct()?"126548":warn),0,12));
+            if(closed&&q.Remark()!="")card.Children.Add(M(T(q.DisplayRemark(),14,muted),0,9));
+            if(closed)card.Children.Add(M(T((q.Blank()?Lang.Get("未作答"):q.Pick==4?Lang.Get("暂时不会"):q.Correct()?Lang.Get("答对了"):Lang.Get("还需巩固"))+"  ·  "+q.why,14,q.Correct()?"126548":warn),0,12));
             if(!closed||q.Wrong()){
                 var note=Field(closed?q.Mistake:q.Note,QuizItem.NoteLimit);
                 note.Tag=closed?"quiz-mistake":"quiz-note";
                 note.TextWrapping=TextWrapping.Wrap;note.AcceptsReturn=true;
                 note.MaxHeight=100;note.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
-                note.ToolTip="最多 400 字，自动保存。";
+                note.ToolTip=Lang.Get("最多 400 字，自动保存。");
                 note.TextChanged+=(s,e)=>{
                     if(closed)q.Mistake=note.Text;else q.Note=note.Text;
                     QueueAnswerSave();
                 };
                 note.LostKeyboardFocus+=(s,e)=>FlushAnswers();
-                card.Children.Add(M(T(closed?"我的错因（选填）   写下当时的思路，AI 复习时会参考。":"备注（选填）   对题目有疑问可以写在这里，不计入答案。",13,muted),0,12,0,5));
+                card.Children.Add(M(T(closed?Lang.Get("我的错因（选填）   写下当时的思路，AI 复习时会参考。"):Lang.Get("备注（选填）   对题目有疑问可以写在这里，不计入答案。"),13,muted),0,12,0,5));
                 card.Children.Add(note);
                 if(closed){
                     string id=p.Id+"-"+(index-1);
-                    card.Children.Add(M(ActionBtn("错因与变式题",()=>{
+                    card.Children.Add(M(ActionBtn(Lang.Get("错因与变式题"),()=>{
                         FlushAnswers();StudyCard.Sync(data);
                         var source=data.Cards.FirstOrDefault(c=>c.Id==id&&!c.Word);
                         if(source!=null)Revisit(source,true);
@@ -360,7 +361,7 @@ partial class Study {
             }
             var row=M(Card(card),0,0,0,13);unansweredCards[q]=row;list.Children.Add(row);
         }
-        var jump=Btn(T("定位未答",13,blue,true),()=>{
+        var jump=Btn(T(Lang.Get("定位未答"),13,blue,true),()=>{
             var item=p.Items.FirstOrDefault(x=>x.Blank());
             if(item!=null)unansweredCards[item].BringIntoView();
         });

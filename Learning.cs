@@ -100,10 +100,10 @@ static partial class Learning {
                r.points.Length<1||r.points.Length>5||r.questions==null||r.questions.Length>12||!r.questions.All(Ok)||
                r.points.Any(p=>!Ok(p.name)||!Ok(p.note)||!Ok(p.evidence)||!new[]{"已掌握","需巩固","待验证"}.Contains(p.status)))throw new FormatException();
             return r;
-        }catch{throw new InvalidOperationException("模型返回的整理格式不完整。对话已保留，请重试整理或更换模型。");}
+        }catch{throw new InvalidOperationException(Lang.Get("模型返回的整理格式不完整。对话已保留，请重试整理或更换模型。"));}
     }
     public static async Task Finish(Data d,Lesson c,CancellationToken ct){
-        if(c.Answers()==0)throw new InvalidOperationException("请先试着回答一道题。");
+        if(c.Answers()==0)throw new InvalidOperationException(Lang.Get("请先试着回答一道题。"));
         c.Closing=true;Store.Write(d);
         var reply=await ToolsAI.Use(d,"分段整理",Request(d,c,null,true),ct);
         ct.ThrowIfCancellationRequested();

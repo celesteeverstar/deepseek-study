@@ -7,6 +7,10 @@
 *.pdb
 *.dll
 *.env
+*.pfx
+*.p12
+*.key
+*.pem
 .env*
 *.dat
 *.study

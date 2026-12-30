@@ -14,21 +14,22 @@ using System.Windows;
 
 [assembly:System.Reflection.AssemblyTitle("deepseek伴学")]
 [assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.0.0.2")]
+[assembly:System.Reflection.AssemblyFileVersion("1.0.0.3")]
 [assembly:System.Reflection.AssemblyInformationalVersion("1.0.0")]
 [assembly:System.Reflection.AssemblyCompany("天缘不死星")]
 [assembly:System.Reflection.AssemblyProduct("deepseek伴学")]
 
 class Program {
     [STAThread] public static void Main() {
+        Lang.Load();
         using(var mutex=new Mutex(true,@"Local\SproutStudy_98aa6b14",out bool first)) {
-            if(!first){MessageBox.Show("程序已打开，请从任务栏切换到正在运行的窗口。","deepseek伴学");return;}
+            if(!first){MessageBox.Show(Lang.Get("程序已打开，请从任务栏切换到正在运行的窗口。"),"deepseek伴学");return;}
             try {
                 var app=new Application();
                 Store.LoadLocation();
                 app.Run(new Study(Store.Read()));
             } catch(Exception e) {
-                MessageBox.Show("暂时无法继续运行。请检查本地数据和磁盘空间。\n"+e.Message,"deepseek伴学");
+                MessageBox.Show(Lang.Get("暂时无法继续运行。请检查本地数据和磁盘空间。\n")+e.Message,"deepseek伴学");
             }
         }
     }
@@ -97,7 +98,7 @@ static partial class Store {
             var raw=Encoding.UTF8.GetString(bytes);
             users=raw.TrimStart().StartsWith("[")?Json().Deserialize<List<Data>>(raw):new List<Data>{Json().Deserialize<Data>(raw)};
             return users.First();
-        }catch{throw new IOException("无法读取当前 Windows 账户的学习数据。已保留原文件，可先备份再移走它。\n"+FilePath);}
+        }catch{throw new IOException(Lang.Get("无法读取当前 Windows 账户的学习数据。已保留原文件，可先备份再移走它。\n")+FilePath);}
     }
     public static void Write(Data d)=>SaveData(d,null);
 }
@@ -105,8 +106,8 @@ static partial class Ai {
     public static InvalidOperationException Failure(int code,string details){
         string info=(details??"").ToLowerInvariant();
         bool empty=code==402||new[]{"insufficient_quota","quota_exceeded","insufficient_balance","insufficient balance","insufficient credits","exceeded your current quota","billing_hard_limit_reached","credit balance is too low","余额不足","额度不足","额度已用尽","配额用尽"}.Any(info.Contains);
-        return new InvalidOperationException((code>0?"HTTP "+code+" · ":"")+(empty?"API 额度已用尽或余额不足。请充值或在设置中更换密钥后重试。":
-            code==401||code==403?"请核对密钥和模型权限。":code==429?"请求过于频繁，请稍后再试。":code>=500?"服务暂时不可用。":code==400?"请求参数不被支持。自定义接口可把思考强度改为「跟随接口」。":"请检查接口地址和模型。"));
+        return new InvalidOperationException((code>0?"HTTP "+code+" · ":"")+(empty?Lang.Get("API 额度已用尽或余额不足。请充值或在设置中更换密钥后重试。"):
+            code==401||code==403?Lang.Get("请核对密钥和模型权限。"):code==429?Lang.Get("请求过于频繁，请稍后再试。"):code>=500?Lang.Get("服务暂时不可用。"):code==400?Lang.Get("请求参数不被支持。自定义接口可把思考强度改为「跟随接口」。"):Lang.Get("请检查接口地址和模型。")));
     }
     public static Profile Target(Profile active,string endpoint,string model){
         if(string.IsNullOrWhiteSpace(endpoint)||string.IsNullOrWhiteSpace(model))
@@ -121,9 +122,9 @@ static partial class Ai {
     public static Uri Address(Profile p){
         if(!Uri.TryCreate(p.Url,UriKind.Absolute,out Uri uri)||string.IsNullOrWhiteSpace(uri.Host)||uri.UserInfo!=""||uri.Query!=""||uri.Fragment!=""||p.Url.Contains("\\")||
            (uri.Scheme!="https"&&!(uri.Scheme=="http"&&(uri.Host=="localhost"||uri.Host=="127.0.0.1"||uri.Host=="[::1]"))))
-            throw new ArgumentException("请填写 HTTPS 地址，不含账号、查询参数或片段。本机 localhost、127.0.0.1 可用 HTTP。");
-        if(p.Model.Length==0||p.Name.Length==0)throw new ArgumentException("请填写配置名称和模型 ID。");
-        if(p.Key.Any(c=>c<'!'||c>'~'))throw new ArgumentException("密钥中含有空格或无效字符。");
+            throw new ArgumentException(Lang.Get("请填写 HTTPS 地址，不含账号、查询参数或片段。本机 localhost、127.0.0.1 可用 HTTP。"));
+        if(p.Model.Length==0||p.Name.Length==0)throw new ArgumentException(Lang.Get("请填写配置名称和模型 ID。"));
+        if(p.Key.Any(c=>c<'!'||c>'~'))throw new ArgumentException(Lang.Get("密钥中含有空格或无效字符。"));
         var url=uri.AbsoluteUri.TrimEnd('/');
         if(!url.EndsWith("/chat/completions",StringComparison.OrdinalIgnoreCase))url+="/chat/completions";
         return new Uri(url);
@@ -205,10 +206,10 @@ static partial class Ai {
                 }catch(InvalidOperationException ex) when(ex.Message.Contains("额度已用尽")){throw;}
                 catch{
                     timer.Token.ThrowIfCancellationRequested();
-                    throw new InvalidOperationException("没有收到完整的模型回复，请检查接口或重新发送。");
+                    throw new InvalidOperationException(Lang.Get("没有收到完整的模型回复，请检查接口或重新发送。"));
                 }
             }
         }
     }
-    public static string Explain(Exception e)=>e is OperationCanceledException?"等待超时，请稍后重试。":e is InvalidOperationException||e is ArgumentException?e.Message:"连接失败，请检查网络、地址和服务是否启动。";
+    public static string Explain(Exception e)=>e is OperationCanceledException?Lang.Get("等待超时，请稍后重试。"):e is InvalidOperationException||e is ArgumentException?e.Message:Lang.Get("连接失败，请检查网络、地址和服务是否启动。");
 }

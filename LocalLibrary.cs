@@ -27,14 +27,14 @@ partial class Study {
             Grid.SetColumn(button,col);
             grid.Children.Add(M(button,col==0?0:7,0,col==0?7:0));
         }
-        Item(0,15,"个人记忆",data.NoMemory?"已暂停使用 · 管理记忆":$"长期 {data.Memories.Count} 条    短期 {data.ShortMemory.Count} 条",()=>Go(8));
-        Item(1,3,"本地学习库",data.Library.Count>0?"查看学习库":"暂无导入资料",OpenLibrary);
+        Item(0,15,Lang.Get("个人记忆"),data.NoMemory?Lang.Get("已暂停使用 · 管理记忆"):Lang.Format("长期 {0} 条    短期 {1} 条",data.Memories.Count,data.ShortMemory.Count),()=>Go(8));
+        Item(1,3,Lang.Get("本地学习库"),data.Library.Count>0?Lang.Get("查看学习库"):Lang.Get("暂无导入资料"),OpenLibrary);
         grid.Children[1].IsEnabled=data.Library.Count>0;
         return grid;
     }
     void OpenLibrary(){
         if(data.Library.Count==0)return;
-        Modal("本地学习库",s=>{
+        Modal(Lang.Get("本地学习库"),s=>{
             var files=data.Library.ToArray();
             var choose=new ComboBox{ItemsSource=files,SelectedIndex=0,Padding=new Thickness(9),FontSize=15};
             var search=Field("",100);
@@ -47,11 +47,11 @@ partial class Study {
                     var hits=f.Body.Split('\n').Where(line=>line.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0).ToList();
                     return hits.Count==0?"":"【"+f.Title+"】\n"+string.Join("\n",hits);
                 }).Where(t=>t!=""));
-                if(body.Text=="")body.Text="没有匹配的内容。";
+                if(body.Text=="")body.Text=Lang.Get("没有匹配的内容。");
                 body.ScrollToHome();
             }
             choose.SelectionChanged+=(a,b)=>DrawDoc();search.TextChanged+=(a,b)=>DrawDoc();
-            s.Add(choose,T("搜索全部资料，清空关键词后返回原文",13,muted),search,body);
+            s.Add(choose,T(Lang.Get("搜索全部资料，清空关键词后返回原文"),13,muted),search,body);
             DrawDoc();
         },680,840);
     }

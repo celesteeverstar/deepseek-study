@@ -61,7 +61,7 @@ static class ToolsAI {
             int a=r.IndexOf('{'),b=r.LastIndexOf('}');
             var result=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(r.Substring(a,b-a+1));
             if(result==null)throw new FormatException();return result;
-        }catch{throw new InvalidOperationException("模型没有返回有效格式，请重试或更换模型。");}
+        }catch{throw new InvalidOperationException(Lang.Get("模型没有返回有效格式，请重试或更换模型。"));}
     }
     public static async Task<string> Ask(Data d,string task,string prompt,string input,CancellationToken ct){
         var reply=await Use(d,task,new List<Turn>{new Turn("system",prompt),new Turn("user",input)},ct);
@@ -93,10 +93,10 @@ static class ToolsAI {
         int? cap=null;
         if(charged&&o.Left()!=decimal.MaxValue){
             decimal remaining=o.Left()-o.Cost(estimate,0);
-            if(remaining<=0||o.OutRate<=0||o.InRate<=0)throw new InvalidOperationException("已达到本地预算上限，或未填写计价。请在「模型与用量」中查看。");
+            if(remaining<=0||o.OutRate<=0||o.InRate<=0)throw new InvalidOperationException(Lang.Get("已达到本地预算上限，或未填写计价。请在「模型与用量」中查看。"));
             if(remaining<o.Cost(0,32768)){
                 cap=(int)(remaining*1000000/o.OutRate);
-                if(cap<64)throw new InvalidOperationException("剩余预算不足，请在「模型与用量」中查看。");
+                if(cap<64)throw new InvalidOperationException(Lang.Get("剩余预算不足，请在「模型与用量」中查看。"));
             }
         }
         bool shown=false;
@@ -120,7 +120,7 @@ static class ToolsAI {
         try{return await Once(route);}
         catch(Exception ex) when(session?.Simulating!=true&&!shown&&routed&&!ct.IsCancellationRequested&&o.Backup!=""&&o.Backup!=(route==""?p.Model:route)&&
             (ex is System.Net.Http.HttpRequestException||ex is OperationCanceledException||Regex.IsMatch(ex.Message,"HTTP (5..|429|404)"))){
-            if(MessageBox.Show("当前模型暂时不可用。用同一服务的备用模型 "+o.Backup+" 重试本次请求吗？可能另行计费。","切换备用模型",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)throw;
+            if(MessageBox.Show(Lang.Get("当前模型暂时不可用。用同一服务的备用模型")+" "+o.Backup+" "+Lang.Get("重试本次请求吗？可能另行计费。"),Lang.Get("切换备用模型"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)throw;
             return await Once(o.Backup);
         }
     }
@@ -133,7 +133,7 @@ static partial class Store {
         var plain=System.Security.Cryptography.ProtectedData.Unprotect(bytes,null,System.Security.Cryptography.DataProtectionScope.CurrentUser);
         string raw=System.Text.Encoding.UTF8.GetString(plain);
         var all=raw.TrimStart().StartsWith("[")?Json().Deserialize<List<Data>>(raw):new List<Data>{Json().Deserialize<Data>(raw)};
-        if(all==null||all.Count==0||all.Any(d=>d==null||d.Grade<0||d.Grade>Learning.Grades.Length||d.Chats==null||d.Papers==null))throw new InvalidDataException("备份内容不完整。");
+        if(all==null||all.Count==0||all.Any(d=>d==null||d.Grade<0||d.Grade>Learning.Grades.Length||d.Chats==null||d.Papers==null))throw new InvalidDataException(Lang.Get("备份内容不完整。"));
         Atomic(FilePath,bytes,Backup(Folder,"before-restore"));return Read();
     }
 }
@@ -159,9 +159,9 @@ partial class Study {
         public async void Run(Func<CancellationToken,Task> work){
             if(Job!=null)return;
             Job=new CancellationTokenSource();Content.IsEnabled=false;Cancel.Visibility=Visibility.Visible;
-            Note.Text="正在处理…";Note.Foreground=B(blue);
-            try{await work(Job.Token);if(Note.Text=="正在处理…")Note.Text="";}
-            catch(Exception e){Note.Text=Job.IsCancellationRequested?"已取消。":e is IOException||e is InvalidDataException?e.Message:Ai.Explain(e);Note.Foreground=B(warn);}
+            Note.Text=Lang.Get("正在处理…");Note.Foreground=B(blue);
+            try{await work(Job.Token);if(Note.Text==Lang.Get("正在处理…"))Note.Text="";}
+            catch(Exception e){Note.Text=Job.IsCancellationRequested?Lang.Get("已取消。"):e is IOException||e is InvalidDataException?e.Message:Ai.Explain(e);Note.Foreground=B(warn);}
             finally{Content.IsEnabled=true;Cancel.Visibility=Visibility.Collapsed;Job.Dispose();Job=null;}
         }
         public void Add(params FrameworkElement[] items){foreach(var x in items)Content.Children.Add(M(x,0,0,0,11));}
@@ -169,7 +169,7 @@ partial class Study {
     void Modal(string title,Action<Sheet> fill,int height=625,int width=676){
         var w=OptionDialog(title,height);w.Width=Math.Min(width,SystemParameters.WorkArea.Width);
         var sheet=new Sheet{Window=w};w.Closing+=(s,e)=>sheet.Job?.Cancel();
-        sheet.Cancel=ActionBtn("停止",()=>sheet.Job?.Cancel(),false);sheet.Cancel.Visibility=Visibility.Collapsed;
+        sheet.Cancel=ActionBtn(Lang.Get("停止"),()=>sheet.Job?.Cancel(),false);sheet.Cancel.Visibility=Visibility.Collapsed;
         var panel=Between(M(T(title,21,ink,true),22,18,22,10),Scroll(M(sheet.Content,22,4,22,12)),
             M(Pair(sheet.Note,sheet.Cancel),22,3,22,13));
         w.Content=panel;fill(sheet);w.ShowDialog();

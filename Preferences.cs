@@ -83,9 +83,9 @@ partial class Study {
         var row=new WrapPanel();
         foreach(int id in projects){
             bool on=id==active;
-            var label=Learning.Grades[id-1];
+            var label=Lang.Get(Learning.Grades[id-1]);
             var tab=Btn(T(label,14,on?white:blue,true),()=>{if(!on)select(id);},on?blue:white,12,7,on?blue:edge);
-            tab.ToolTip=on?"当前项目":"切换到"+label;
+            tab.ToolTip=on?Lang.Get("当前项目"):Lang.Get("切换到")+label;
             row.Children.Add(M(tab,0,0,8,6));
         }
         return row;
@@ -111,14 +111,14 @@ partial class Study {
         projectDraft.Clear();choice=0;special=confirming=false;Go(0);
     }
     void SaveDirection(int id,List<int> selected=null){
-        try{ChangeDirection(id,selected);}catch{MessageBox.Show(this,"未能保存学习方向，请检查磁盘和权限。");}
+        try{ChangeDirection(id,selected);}catch{MessageBox.Show(this,Lang.Get("未能保存学习方向，请检查磁盘和权限。"));}
     }
     void Direction(){
         bool changing=data.BaseGrade!=0;
-        var start=Col(T(special?"选择专精项目":"选择学习方向",23,ink,true),
-            M(T(special?"可多选，再点一次取消。每个项目可单独设定目标，取消后保留原有进度。":"暑假请选择刚读完的年级。每年 9 月 1 日自动升一级，最高到高三。",14,muted),0,8,0,15));
+        var start=Col(T(special?Lang.Get("选择专精项目"):Lang.Get("选择学习方向"),23,ink,true),
+            M(T(special?Lang.Get("可多选，再点一次取消。每个项目可单独设定目标，取消后保留原有进度。"):Lang.Get("暑假请选择刚读完的年级。每年 9 月 1 日自动升一级，最高到高三。"),14,muted),0,8,0,15));
         if(!confirming){
-            var tabs=Row(ActionBtn("学校年级",()=>{if(!special)return;special=false;choice=data.Grade<=12?data.Grade:0;Draw();},!special),M(ActionBtn("项目专精",()=>{
+            var tabs=Row(ActionBtn(Lang.Get("学校年级"),()=>{if(!special)return;special=false;choice=data.Grade<=12?data.Grade:0;Draw();},!special),M(ActionBtn(Lang.Get("项目专精"),()=>{
                 if(special)return;
                 special=true;
                 choice=projectDraft.Contains(data.Grade)?data.Grade:projectDraft.FirstOrDefault();
@@ -131,7 +131,7 @@ partial class Study {
                     int id=item.Value;
                     var project=group?Learning.Groups.First(x=>x.Ids[0]==id):null;
                     bool on=group?projectDraft.Any(x=>project.Ids.Contains(x)):id==choice;
-                    var label=Row(T(item.Key,14,on?blue:ink,true));
+                    var label=Row(T(Lang.Get(item.Key),14,on?blue:ink,true));
                     if(group&&on)label.Children.Add(M(Icon(10,blue,15),6));
                     grid.Children.Add(M(Btn(label,()=>{
                         if(group)ToggleProject(project);
@@ -146,29 +146,29 @@ partial class Study {
             }else{
                 Options(Learning.Groups.Select(g=>new KeyValuePair<string,int>(g.Name,g.Ids[0])),3,true);
                 if(projectDraft.Count>0){
-                    start.Children.Add(M(T("已选 "+projectDraft.Count+" 项  ·  点选下方项目设为当前学习方向",14,muted),0,7,0,8));
+                    start.Children.Add(M(T(Lang.Get("已选")+" "+projectDraft.Count+" "+Lang.Get("项  ·  点选下方项目设为当前学习方向"),14,muted),0,7,0,8));
                     start.Children.Add(ProjectTabs(projectDraft,choice,FocusProject));
                 }
                 var group=Learning.Groups.FirstOrDefault(x=>x.Ids.Contains(choice));
-                if(choice==Learning.HigherMath)start.Children.Add(M(T(string.Join("   ·   ",Learning.Subjects(choice)),14,blue),0,8));
+                if(choice==Learning.HigherMath)start.Children.Add(M(T(string.Join("   ·   ",Learning.Subjects(choice).Select(Lang.Get)),14,blue),0,8));
                 if(group!=null&&group.Ids.Length>1){
                     bool score=group.Ids[0]==13||group.Ids[0]==14;
-                    start.Children.Add(M(T(score?"目标分数":"选择级别或类别",15,ink,true),0,9,0,6));
-                    string Label(int id)=>score?(id==group.Ids[0]?"不限分数":Learning.Grades[id-1].Substring(group.Name.Length+1)):Learning.Grades[id-1];
+                    start.Children.Add(M(T(score?Lang.Get("目标分数"):Lang.Get("选择级别或类别"),15,ink,true),0,9,0,6));
+                    string Label(int id)=>score?(id==group.Ids[0]?Lang.Get("不限分数"):Learning.Grades[id-1].Substring(group.Name.Length+1)):Learning.Grades[id-1];
                     Options(group.Ids.Select(id=>new KeyValuePair<string,int>(Label(id),id)),score?6:group.Ids.Length==4||group.Ids.Length==8?2:3);
                 }
             }
-            var next=ActionBtn("下一步",()=>{if(choice>0){confirming=true;Draw();}},true,7);
+            var next=ActionBtn(Lang.Get("下一步"),()=>{if(choice>0){confirming=true;Draw();}},true,7);
             next.IsEnabled=choice!=0;
             var actions=Row(next);
-            if(changing)actions.Children.Add(M(ActionBtn("取消",()=>{confirming=false;Go(0);},false),10));
+            if(changing)actions.Children.Add(M(ActionBtn(Lang.Get("取消"),()=>{confirming=false;Go(0);},false),10));
             start.Children.Add(M(actions,0,12));
         }else{
             int y=Learning.Year(today());
-            start.Children.Add(Card(Col(T(special?"项目专精    "+Learning.Grades[choice-1]:$"{y} – {y+1} 学年    {Learning.Grades[choice-1]}",20,ink,true),
-                M(T(special?"已选 "+projectDraft.Count+" 项，可在首页切换\n"+string.Join("  ·  ",projectDraft.Select(id=>Learning.Grades[id-1])):choice==12?"已选择最高年级。":$"{y+1} 年 9 月 1 日起升入{Learning.Grades[choice]}。",14,muted),0,7),
-                M(T(data.Diagnosed?"原方向的进度会保留，切换后不重复初测。":"初测完成一次即可。之后可点右上角的年级或项目随时切换。",14,blue,true),0,10)),light,19,12,null));
-            start.Children.Add(M(Row(ActionBtn("重新选择",()=>{confirming=false;Draw();},false),M(ActionBtn(special?"确认项目":"确认年级",()=>{
+            start.Children.Add(Card(Col(T(special?Lang.Get("项目专精")+"    "+Lang.Get(Learning.Grades[choice-1]):Lang.Format("{0} – {1} 学年    {2}",y,y+1,Lang.Get(Learning.Grades[choice-1])),20,ink,true),
+                M(T(special?Lang.Get("已选")+" "+projectDraft.Count+" "+Lang.Get("项，可在首页切换\n")+string.Join("  ·  ",projectDraft.Select(id=>Lang.Get(Learning.Grades[id-1]))):choice==12?Lang.Get("已选择最高年级。"):Lang.Format("{0} 年 9 月 1 日起升入{1}。",y+1,Lang.Get(Learning.Grades[choice])),14,muted),0,7),
+                M(T(data.Diagnosed?Lang.Get("原方向的进度会保留，切换后不重复初测。"):Lang.Get("初测完成一次即可。之后可点右上角的年级或项目随时切换。"),14,blue,true),0,10)),light,19,12,null));
+            start.Children.Add(M(Row(ActionBtn(Lang.Get("重新选择"),()=>{confirming=false;Draw();},false),M(ActionBtn(special?Lang.Get("确认项目"):Lang.Get("确认年级"),()=>{
                 SaveDirection(choice,special?projectDraft:null);
             },true,10),10)),0,20));
         }
@@ -179,11 +179,11 @@ partial class Study {
     BitmapImage cachedWall;
     static BitmapImage LoadWallpaper(string path){
         if(!System.Text.RegularExpressions.Regex.IsMatch(path,@"^[a-zA-Z]:\\")||new DriveInfo(PathRoot(path)).DriveType==DriveType.Network)
-            throw new IOException("请选择本地图片。");
+            throw new IOException(Lang.Get("请选择本地图片。"));
         using(var file=File.OpenRead(path)){
-            if(file.Length>32*1024*1024)throw new IOException("请选择不超过 32 MB 的图片。");
+            if(file.Length>32*1024*1024)throw new IOException(Lang.Get("请选择不超过 32 MB 的图片。"));
             var meta=BitmapFrame.Create(file,BitmapCreateOptions.DelayCreation,BitmapCacheOption.None);
-            if(meta.PixelWidth<1||meta.PixelHeight<1||(long)meta.PixelWidth*meta.PixelHeight>65000000)throw new IOException("图片尺寸超出限制。");
+            if(meta.PixelWidth<1||meta.PixelHeight<1||(long)meta.PixelWidth*meta.PixelHeight>65000000)throw new IOException(Lang.Get("图片尺寸超出限制。"));
             int w=meta.PixelWidth,h=meta.PixelHeight;
             file.Position=0;
             var photo=new BitmapImage();photo.BeginInit();photo.StreamSource=file;
@@ -206,21 +206,21 @@ partial class Study {
         cachedWall=image;Go(0);
     }
     StackPanel WallControls(){
-        var choose=ActionBtn("自定义壁纸",()=>{
+        var choose=ActionBtn(Lang.Get("自定义壁纸"),()=>{
             if(pending!=null)return;
-            var dialog=new OpenFileDialog{Title="选择首页壁纸",Filter="本地图片|*.png;*.jpg;*.jpeg;*.bmp",CheckFileExists=true};
+            var dialog=new OpenFileDialog{Title=Lang.Get("选择首页壁纸"),Filter=Lang.Get("本地图片|*.png;*.jpg;*.jpeg;*.bmp"),CheckFileExists=true};
             if(dialog.ShowDialog(this)!=true)return;
             try{ApplyWallpaper(dialog.FileName);}
-            catch{MessageBox.Show(this,"无法读取或保存壁纸。请选择 32 MB、6500 万像素以内的本机 PNG、JPG 或 BMP 图片。","自定义壁纸");}
+            catch{MessageBox.Show(this,Lang.Get("无法读取或保存壁纸。请选择 32 MB、6500 万像素以内的本机 PNG、JPG 或 BMP 图片。"),Lang.Get("自定义壁纸"));}
         });
-        var reset=ActionBtn("恢复默认",()=>{if(pending==null){ChooseImage(0);Go(0);}},false);
+        var reset=ActionBtn(Lang.Get("恢复默认"),()=>{if(pending==null){ChooseImage(0);Go(0);}},false);
         return Row(choose,M(reset,8));
     }
     Border PreferencePanel(){
-        var change=Pair(Col(T("学习方向",17,ink,true),M(T(data.Grade==0?"还未选择":Learning.Grades[data.Grade-1],13,muted),0,6)),ActionBtn("切换年级或项目",EditDirection,false));
-        var wall=Pair(Col(T("首页壁纸",17,ink,true),M(T(data.Wallpaper!=""&&WallpaperImage()==null?"原图不可用，当前显示默认壁纸。":"只记录图片路径，请保留本机原图。",13,muted),0,6)),WallControls());
-        var persona=Pair(Col(T("人格设定",17,ink,true),M(T("仅对当前用户生效。学习和聊天共用，每次打开均需验证。",13,muted),0,6)),
-            ActionBtn("查看🔒",OpenPersona,false));
+        var change=Pair(Col(T(Lang.Get("学习方向"),17,ink,true),M(T(data.Grade==0?Lang.Get("还未选择"):Lang.Get(Learning.Grades[data.Grade-1]),13,muted),0,6)),ActionBtn(Lang.Get("切换年级或项目"),EditDirection,false));
+        var wall=Pair(Col(T(Lang.Get("首页壁纸"),17,ink,true),M(T(data.Wallpaper!=""&&WallpaperImage()==null?Lang.Get("原图不可用，当前显示默认壁纸。"):Lang.Get("只记录图片路径，请保留本机原图。"),13,muted),0,6)),WallControls());
+        var persona=Pair(Col(T(Lang.Get("人格设定"),17,ink,true),M(T(Lang.Get("仅对当前用户生效。学习和聊天共用，每次打开均需验证。"),13,muted),0,6)),
+            ActionBtn(Lang.Get("查看🔒"),OpenPersona,false));
         return Card(Col(change,M(wall,0,20),M(persona,0,20)));
     }
 }
@@ -233,7 +233,7 @@ public sealed class Persona {
         using(var kdf=new Rfc2898DeriveBytes(answer,salt,600000,HashAlgorithmName.SHA256))return kdf.GetBytes(32);
     }
     public static Persona Create(string question,string answer,string style){
-        if(string.IsNullOrWhiteSpace(question)||string.IsNullOrWhiteSpace(answer))throw new ArgumentException("请填写问题和答案。");
+        if(string.IsNullOrWhiteSpace(question)||string.IsNullOrWhiteSpace(answer))throw new ArgumentException(Lang.Get("请填写问题和答案。"));
         byte[] salt=new byte[16];
         using(var rng=RandomNumberGenerator.Create())rng.GetBytes(salt);
         return new Persona{Question=question.Trim(),Salt=Convert.ToBase64String(salt),Verifier=Convert.ToBase64String(Derive(answer,salt)),Style=style};
@@ -252,7 +252,7 @@ public sealed class Persona {
 partial class Study {
     void OpenPersona(){
         if(pending!=null)return;
-        var dialog=new Window{Owner=this,Title="人格设定 · "+data.Owner,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+        var dialog=new Window{Owner=this,Title=Lang.Get("人格设定 ·")+" "+data.Owner,WindowStartupLocation=WindowStartupLocation.CenterOwner,
             Width=Math.Min(540,SystemParameters.WorkArea.Width),Height=Math.Min(535,SystemParameters.WorkArea.Height),
             Background=B("F8FAFF"),FontFamily=FontFamily,ShowInTaskbar=false,MinHeight=360,MinWidth=410};
         dialog.Content=PersonaForm(dialog.Close);
@@ -267,7 +267,7 @@ partial class Study {
             if(owner!=data)return false;
             var old=owner.Persona;owner.Persona=updated;
             try{Store.Write(owner);return true;}
-            catch{owner.Persona=old;note.Text="无法保存，请检查磁盘空间和权限。";return false;}
+            catch{owner.Persona=old;note.Text=Lang.Get("无法保存，请检查磁盘空间和权限。");return false;}
         }
         PasswordBox Secret()=>new PasswordBox{MaxLength=128,Padding=new Thickness(10,9,10,9),FontSize=15,BorderBrush=B(edge)};
         void Edit(string draft){
@@ -276,45 +276,45 @@ partial class Study {
             editor.AcceptsReturn=true;editor.TextWrapping=TextWrapping.Wrap;editor.Height=165;
             editor.VerticalContentAlignment=VerticalAlignment.Top;editor.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             var note=T("",13,warn);
-            var save=ActionBtn("保存并锁定",()=>{
+            var save=ActionBtn(Lang.Get("保存并锁定"),()=>{
                 if(unlocked&&Persist(owner.Persona.WithStyle(editor.Text),note)){
                     unlocked=false;editor.Clear();host.Children.Clear();close();
                 }
             });
-            Show(Col(T("人格设定",22,ink,true),M(T("留空使用默认风格。可写希望的语气、讲题节奏和交流方式，最多 800 字。",14,muted),0,7,0,14),
-                editor,M(T("人格内容会发送给当前模型。请勿填写秘密。验证问题和口令仅保存在本机。",13,warn),0,10),note,
-                M(Row(save,M(ActionBtn("修改问题和口令",()=>Gate(true,editor.Text),false),8),M(ActionBtn("取消",close,false),8)),0,14)));
+            Show(Col(T(Lang.Get("人格设定"),22,ink,true),M(T(Lang.Get("留空使用默认风格。可写希望的语气、讲题节奏和交流方式，最多 800 字。"),14,muted),0,7,0,14),
+                editor,M(T(Lang.Get("人格内容会发送给当前模型。请勿填写秘密。验证问题和口令仅保存在本机。"),13,warn),0,10),note,
+                M(Row(save,M(ActionBtn(Lang.Get("修改问题和口令"),()=>Gate(true,editor.Text),false),8),M(ActionBtn(Lang.Get("取消"),close,false),8)),0,14)));
         }
         void Gate(bool change,string draft){
             bool setup=!owner.Persona.Locked()||change;
             if(change&&!unlocked)return;
             var question=Field(change?owner.Persona.Question:"",120);
             var answer=Secret();var confirm=Secret();var note=T("",13,warn);
-            var items=Col(T(change?"修改专用口令":setup?"设置专用口令":"验证人格设定",21,ink,true),
-                M(T(setup?"问题的答案就是专用口令，区分大小写和空格。请牢记答案，忘记后无法在应用内找回。":"请回答当前用户设置的问题，验证后才能查看和修改。",14,muted),0,8,0,15));
-            if(setup)items.Children.Add(Col(T("自定义问题",14,ink,true),M(question,0,5,0,11)));
+            var items=Col(T(change?Lang.Get("修改专用口令"):setup?Lang.Get("设置专用口令"):Lang.Get("验证人格设定"),21,ink,true),
+                M(T(setup?Lang.Get("问题的答案就是专用口令，区分大小写和空格。请牢记答案，忘记后无法在应用内找回。"):Lang.Get("请回答当前用户设置的问题，验证后才能查看和修改。"),14,muted),0,8,0,15));
+            if(setup)items.Children.Add(Col(T(Lang.Get("自定义问题"),14,ink,true),M(question,0,5,0,11)));
             else items.Children.Add(M(Card(T(owner.Persona.Question,16,blue,true),light,14),0,0,0,14));
-            items.Children.Add(Col(T("答案",14,ink,true),M(answer,0,5,0,10)));
-            if(setup)items.Children.Add(Col(T("再次输入答案",14,ink,true),M(confirm,0,5,0,8)));
+            items.Children.Add(Col(T(Lang.Get("答案"),14,ink,true),M(answer,0,5,0,10)));
+            if(setup)items.Children.Add(Col(T(Lang.Get("再次输入答案"),14,ink,true),M(confirm,0,5,0,8)));
             items.Children.Add(note);
-            var go=ActionBtn(setup?"保存口令并打开":"验证并打开",async ()=>{
+            var go=ActionBtn(setup?Lang.Get("保存口令并打开"):Lang.Get("验证并打开"),async ()=>{
                 string input=answer.Password,title=question.Text;
-                if(string.IsNullOrWhiteSpace(input)||setup&&string.IsNullOrWhiteSpace(title)){note.Text="请完整填写。";return;}
-                if(setup&&confirm.Password!=input){note.Text="两次输入的答案不一致。";return;}
-                items.IsEnabled=false;note.Text="正在验证…";
+                if(string.IsNullOrWhiteSpace(input)||setup&&string.IsNullOrWhiteSpace(title)){note.Text=Lang.Get("请完整填写。");return;}
+                if(setup&&confirm.Password!=input){note.Text=Lang.Get("两次输入的答案不一致。");return;}
+                items.IsEnabled=false;note.Text=Lang.Get("正在验证…");
                 answer.Clear();confirm.Clear();
                 try{
                     if(setup){
                         var created=await Task.Run(()=>Persona.Create(title,input,owner.Persona.Style));
                         if(owner!=data||closed)return;
                         if(!Persist(created,note))return;
-                    }else if(!await Task.Run(()=>owner.Persona.Verify(input))){note.Text="答案不正确，未解锁。";return;}
+                    }else if(!await Task.Run(()=>owner.Persona.Verify(input))){note.Text=Lang.Get("答案不正确，未解锁。");return;}
                     if(owner!=data||closed)return;
                     unlocked=true;Edit(draft);
-                }catch{note.Text="未能完成验证，请重试。";}
+                }catch{note.Text=Lang.Get("未能完成验证，请重试。");}
                 finally{items.IsEnabled=true;}
             });
-            items.Children.Add(M(Row(go,M(ActionBtn("取消",close,false),8)),0,13));
+            items.Children.Add(M(Row(go,M(ActionBtn(Lang.Get("取消"),close,false),8)),0,13));
             Show(items);
         }
         Gate(false,null);return host;

@@ -335,6 +335,77 @@ partial class Study{
         for(int i=0;i<VisualTreeHelper.GetChildrenCount(x);i++)
             foreach(var y in Find<T>(VisualTreeHelper.GetChild(x,i)))yield return y;
     }
+    void VerifyLanguages(){
+        void Require(bool good,string test){
+            if(!good)throw new Exception("Language: "+test);
+            Console.WriteLine("OK Language "+test);
+        }
+        Require(Lang.Default("zh-Hant-HK")==1&&Lang.Default("zh-SG")==0&&Lang.Default("en-GB")==2&&Lang.Default("ja-JP")==3&&Lang.Default("fr")==0,"locale fallback");
+        File.WriteAllText(Store.LanguagePath,"unknown");
+        Lang.Load();Require(Lang.Index==Lang.Default(System.Globalization.CultureInfo.CurrentUICulture.Name),"invalid language fallback");
+        var old=data;
+        var test=new Data{Owner="数学",Grade=5,BaseGrade=5,BaseYear=2026,Diagnosed=true,UsePortrait=true};
+        var lesson=new Lesson{Subject="数学",Mode=Ai.Modes[0],Grade=5};
+        var prompts=Learning.Request(test,lesson,"今天",false).Select(x=>x.content).ToArray();
+        var q=new QuizItem{type="判断",q="1 + 1 = 2",subject="数学",topic="1 + 1",answer="正确",options=new[]{"错误","正确"}};
+        q.Prepare();q.Pick=1;q.Note="学习计划";
+        var before=new JavaScriptSerializer().Serialize(q);
+        string[] homes={"今天","今天","Today","今日"},login={"创建并登入","建立並登入","Create profile","登録する"};
+        string[] titles={"设置","設定","Settings","設定"};
+        bool Has(string s)=>Find<TextBlock>(root).Any(t=>t.Text==s);
+        void Page(int id,string name,int w=1098){
+            Go(id);Check.Picture(root,"locale-"+Lang.Codes[Lang.Index]+"-"+name,w,721);
+        }
+        try{
+            foreach(int index in new[]{1,2,3,0}){
+                data=old;Go(10);loginInput.Text="今天";
+                ChangeLanguage(Lang.Names[index]);
+                string id=Lang.Codes[index];
+                Require(Lang.Index==index&&loginInput.Text=="今天","live nickname "+id);
+                Lang.Select(index);Lang.Load();
+                Require(Lang.Index==index&&File.ReadAllText(Store.LanguagePath)==id,"reload "+id);
+                data=old;Page(10,"login");
+                Require(Has(login[index])&&Has(Lang.Names[index]),"profile entry "+id);
+                data=test;Page(0,"home");
+                Require(Has(homes[index])&&Has(titles[index])&&Has("数学")&&Has(Lang.Get("英语")),"home and unmodified nickname "+id);
+                Page(5,"settings");
+                Require(Has(Lang.Get("界面语言"))&&Has(Lang.Names[index]),"language selector "+id);
+                apiInput.Password="test-only";
+                ChangeLanguage(Lang.Names[(index+1)%4]);
+                Require(apiInput.Password=="test-only"&&Lang.Index==(index+1)%4,"settings redraw "+id);
+                ChangeLanguage(Lang.Names[index]);apiInput.Clear();
+                Page(6,"test");paper=new Paper{Subject="数学",Grade=5,Size=1,Items=new List<QuizItem>{q}};
+                Page(6,"item");
+                Require(Has(Lang.Get("提交试卷"))&&q.Correct()&&new JavaScriptSerializer().Serialize(q)==before,"grading and notes "+id);
+                Page(12,"review");Page(13,"tools");Page(1,"lesson");
+                Require(Learning.Request(test,lesson,"今天",false).Select(x=>x.content).SequenceEqual(prompts),"unchanged prompt "+id);
+                if(index==2){
+                    Page(0,"small",886);OpenSubject("英语");Page(1,"english",886);
+                    EditDirection();special=true;choice=13;projectDraft.Add(13);Page(11,"tracks",886);
+                    projectDraft.Clear();special=false;choice=0;
+                }
+            }
+            data=new Data{Owner="演示档案",Grade=6,BaseGrade=6,BaseYear=2026,Diagnosed=true};
+            var example=new QuizItem{type="单选",subject="数学",topic="百分数",q="一件衣服原价 100 元，先涨价 20%，再降价 20%。现在卖多少钱？",
+                options=new[]{"100 元","96 元","80 元","104 元"},answer="B",Pick=0,Note="两次都是 20%，为什么不能抵消？",
+                why="涨价后是 120 元。降价时的 20% 是 24 元，所以现价是 96 元。"};
+            Go(6);
+            paper=new Paper{Subject="数学",Grade=6,Size=1,Model="模拟数据",ReviewModel="模拟数据",Time=Store.Now(),Items=new List<QuizItem>{example}};
+            data.Papers.Add(paper);
+            Draw();Check.Picture(root,"example-note",1440,810);
+            example.Mistake="我把第二次的 20% 也按原价 100 元算了。";
+            paper.Result=new Review{summary="先找出每一次变化是以哪个价格为基数。",plans=new[]{new NextLesson{topic="百分数",goal="分清两次变化的基数"}}};
+            Draw();Check.Picture(root,"example-cause",1600,900);
+            reviewSection=1;Go(12);Check.Picture(root,"example-review",1440,810);
+            var card=data.Cards.Single();
+            Lang.Select(2);
+            Require(card.Annotation(data).Contains("我的错因：")&&card.Annotation(data,true).Contains("Why I missed it: ")&&card.Annotation(data,true).Contains(example.Mistake),"localized labels preserve review evidence");
+            reviewSection=0;
+            Require(Check.requests.Count==0&&!File.Exists(Store.FilePath),"no requests or study writes");
+        }finally{
+            Lang.Select(0);data=old;subject=examSubject="数学";current=null;paper=null;Go(0);
+        }
+    }
     public async Task Verify(string endpoint){
         void Expect(bool b,string reason){if(!b)throw new Exception(reason+" "+error);Console.WriteLine("OK "+reason);}
         async Task Wait(){for(int n=0;n<500&&pending!=null;n++)await Task.Delay(20);Expect(pending==null,"Request completed");}
@@ -346,6 +417,7 @@ partial class Study{
         void Page(int n,string name,int w=1098,int h=721){Go(n);Check.Picture(root,name,w,h);}
         serviceUrl=serviceModel=null;
         today=()=>new DateTime(2026,12,26);
+        VerifyLanguages();
         Page(0,"login");Expect(page==10,"Login required");
         Expect(Find<TextBlock>(root).Any(t=>t.Text.Contains("创建档案")),"Onboarding starts with a local profile");
         Find<TextBox>(root).First().Text="晴晴";Click("创建并登入");

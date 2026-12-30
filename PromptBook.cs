@@ -105,25 +105,25 @@ partial class Study {
         string key=null;bool loading=false;
         void Load(){
             loading=true;key=(string)select.SelectedItem;edit.Text=book.Get(key);
-            notice(book.Changes.ContainsKey(key)?"正在使用修改稿。":"正在使用默认提示词。");loading=false;
+            notice(book.Changes.ContainsKey(key)?Lang.Get("正在使用修改稿。"):Lang.Get("正在使用默认提示词。"));loading=false;
         }
         select.SelectionChanged+=(s,e)=>{
             if(loading)return;
-            if(key!=null&&edit.Text!=book.Get(key)&&MessageBox.Show("切换会放弃未应用的修改，继续吗？","提示词",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){
+            if(key!=null&&edit.Text!=book.Get(key)&&MessageBox.Show(Lang.Get("切换会放弃未应用的修改，继续吗？"),Lang.Get("提示词"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){
                 loading=true;select.SelectedItem=key;loading=false;return;
             }
             Load();
         };
         select.SelectedIndex=0;
-        edit.TextChanged+=(s,e)=>{if(!loading)notice("修改后点「应用」，从下一次请求生效。");};
-        var save=ActionBtn("应用",()=>{book.Set(key,edit.Text);notice("已应用 · "+key);});
-        var reset=ActionBtn("恢复本项",()=>{book.Changes.Remove(key);Load();},false);
-        var all=ActionBtn("全部恢复",()=>{
-            if(MessageBox.Show("清除所有提示词修改？","恢复默认",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        edit.TextChanged+=(s,e)=>{if(!loading)notice(Lang.Get("修改后点「应用」，从下一次请求生效。"));};
+        var save=ActionBtn(Lang.Get("应用"),()=>{book.Set(key,edit.Text);notice("已应用 · "+key);});
+        var reset=ActionBtn(Lang.Get("恢复本项"),()=>{book.Changes.Remove(key);Load();},false);
+        var all=ActionBtn(Lang.Get("全部恢复"),()=>{
+            if(MessageBox.Show(Lang.Get("清除所有提示词修改？"),Lang.Get("恢复默认"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
             book.Changes.Clear();Load();
         },false);
-        return Col(T("选择提示词",14,muted),M(select,0,7,0,13),edit,
-            M(T("模板中的 {名称}、{阶段}、{学科} 会自动替换。改动 JSON 字段或标记可能影响判分和解析。模拟接口使用固定回复，可在请求明细中核对实际拼接结果。",13,muted),0,9,0,13),
+        return Col(T(Lang.Get("选择提示词"),14,muted),M(select,0,7,0,13),edit,
+            M(T(Lang.Get("模板中的 {名称}、{阶段}、{学科} 会自动替换。改动 JSON 字段或标记可能影响判分和解析。模拟接口使用固定回复，可在请求明细中核对实际拼接结果。"),13,muted),0,9,0,13),
             Wrap(save,reset,all));
     }
     void EditPrompts(PromptBook book,string scope){
@@ -137,19 +137,19 @@ partial class Study {
         var tabs=Wrap();
         void Show(){
             var item=pick.SelectedItem as PromptTrace;
-            details.Text=item==null?"还没有请求。发送一条消息或运行接口调试后再查看。":item.ToString()+"    思考强度 "+item.Effort;
-            text.Text=item==null?"":tab==0?item.Messages:tab==1?(item.Memory==""?"未附加个人记忆或检索记录。":item.Memory):
-                (item.Context==""?"未附加其他资料。":item.Context);
+            details.Text=item==null?Lang.Get("还没有请求。发送一条消息或运行接口调试后再查看。"):item.ToString()+ "    "+Lang.Get("思考强度")+" "+item.Effort;
+            text.Text=item==null?"":tab==0?item.Messages:tab==1?(item.Memory==""?Lang.Get("未附加个人记忆或检索记录。"):item.Memory):
+                (item.Context==""?Lang.Get("未附加其他资料。"):item.Context);
             text.ScrollToHome();
             tabs.Children.Clear();
             int i=0;
-            foreach(var label in new[]{"完整消息","调用的记忆","教材与参考"}){
+            foreach(var label in new[]{Lang.Get("完整消息"),Lang.Get("调用的记忆"),Lang.Get("教材与参考")}){
                 int k=i++;tabs.Children.Add(M(ActionBtn(label,()=>{tab=k;Show();},k==tab),0,0,7,0));
             }
         }
         pick.SelectionChanged+=(a,b)=>Show();pick.SelectedIndex=book.Traces.Count>0?0:-1;Show();
-        var clear=ActionBtn("清空请求",()=>{book.Traces.Clear();pick.ItemsSource=null;Show();},false);
-        return Col(pick,M(details,0,9,0,10),M(tabs,0,0,0,9),text,M(Pair(T("仅保留本次调试最近 100 次请求，约 400 万字符。密钥和锁定人格会隐藏。",12,muted),clear),0,10));
+        var clear=ActionBtn(Lang.Get("清空请求"),()=>{book.Traces.Clear();pick.ItemsSource=null;Show();},false);
+        return Col(pick,M(details,0,9,0,10),M(tabs,0,0,0,9),text,M(Pair(T(Lang.Get("仅保留本次调试最近 100 次请求，约 400 万字符。密钥和锁定人格会隐藏。"),12,muted),clear),0,10));
     }
     void TraceView(PromptBook book,string scope){
         Modal("请求明细 · "+scope,s=>s.Add(TraceForm(book)),704,886);
@@ -158,23 +158,23 @@ partial class Study {
         var original=debugOwner;
         if(original==null)return;
         Modal("原档案调试 · "+original.Owner,s=>{
-            s.Add(T("开启后，退出调试回到该用户进行学习或聊天。再次进入开发者模式，在这里查看真实请求。",15,ink,true),
-                T("仅记录此用户的教学请求，可能包含原消息和个人记忆。记录和修改只在当前进程内生效，关闭程序或停止调试即清空。原档案的正常学习进度仍会保存。",14,muted));
+            s.Add(T(Lang.Get("开启后，退出调试回到该用户进行学习或聊天。再次进入开发者模式，在这里查看真实请求。"),15,ink,true),
+                T(Lang.Get("仅记录此用户的教学请求，可能包含原消息和个人记忆。记录和修改只在当前进程内生效，关闭程序或停止调试即清空。原档案的正常学习进度仍会保存。"),14,muted));
             void Controls(){
                 var book=original.DebugBook;
                 if(book==null){
-                    s.Add(ActionBtn("开启本次调试",()=>{original.DebugBook=new PromptBook{Active=true};s.Close();LiveDebug();}));
+                    s.Add(ActionBtn(Lang.Get("开启本次调试"),()=>{original.DebugBook=new PromptBook{Active=true};s.Close();LiveDebug();}));
                 }else{
-                    s.Add(Wrap(ActionBtn("编辑提示词",()=>{s.Close();EditPrompts(book,original.Owner);}),
-                        ActionBtn("请求明细  "+book.Traces.Count,()=>{s.Close();TraceView(book,original.Owner);},false)),
-                        ActionBtn("停止调试并清空",()=>{book.Traces.Clear();book.Changes.Clear();book.Active=false;original.DebugBook=null;s.Close();Draw();},false));
+                    s.Add(Wrap(ActionBtn(Lang.Get("编辑提示词"),()=>{s.Close();EditPrompts(book,original.Owner);}),
+                        ActionBtn(Lang.Get("请求明细")+"  "+book.Traces.Count,()=>{s.Close();TraceView(book,original.Owner);},false)),
+                        ActionBtn(Lang.Get("停止调试并清空"),()=>{book.Traces.Clear();book.Changes.Clear();book.Active=false;original.DebugBook=null;s.Close();Draw();},false));
                 }
             }
             if(!original.Persona.Locked()){Controls();return;}
             var answer=SecretField();var gate=Col();
             gate.Children.Add(T(original.Persona.Question));gate.Children.Add(answer);
-            gate.Children.Add(ActionBtn("验证后查看",()=>{
-                if(!original.Persona.Verify(answer.Password)){s.Note.Text="答案不正确。";return;}
+            gate.Children.Add(ActionBtn(Lang.Get("验证后查看"),()=>{
+                if(!original.Persona.Verify(answer.Password)){s.Note.Text=Lang.Get("答案不正确。");return;}
                 gate.Visibility=Visibility.Collapsed;answer.Clear();s.Note.Text="";Controls();
             }));
             s.Add(gate);

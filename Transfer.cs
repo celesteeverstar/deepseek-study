@@ -20,12 +20,12 @@ static partial class Store {
         FilePath=Path.Combine(LocalPath(path),"study.dat");
         expectFile=File.Exists(FilePath);
         if(!expectFile&&File.Exists(Pointer))
-            throw new IOException("找不到指定的数据文件，请接回原磁盘后重试。未创建空档案。\n"+FilePath+"\n路径配置："+Pointer);
+            throw new IOException(Lang.Get("找不到指定的数据文件，请接回原磁盘后重试。未创建空档案。\n")+FilePath+Lang.Get("\n路径配置：")+Pointer);
     }
     static string LocalPath(string path){
         if(string.IsNullOrWhiteSpace(path)||!System.Text.RegularExpressions.Regex.IsMatch(path,@"^[a-zA-Z]:\\")||
             new DriveInfo(Path.GetPathRoot(path)).DriveType==DriveType.Network)
-            throw new IOException("请选择本机磁盘上的文件夹。");
+            throw new IOException(Lang.Get("请选择本机磁盘上的文件夹。"));
         return Path.GetFullPath(path);
     }
     static byte[] ProtectedDataBytes(byte[] source)=>System.Security.Cryptography.ProtectedData.Protect(source,null,System.Security.Cryptography.DataProtectionScope.CurrentUser);
@@ -35,7 +35,7 @@ static partial class Store {
             using(var f=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
                 f.Write(bytes,0,bytes.Length);f.Flush(true);
             }
-            if(!File.ReadAllBytes(tmp).SequenceEqual(bytes))throw new IOException("写入校验失败。");
+            if(!File.ReadAllBytes(tmp).SequenceEqual(bytes))throw new IOException(Lang.Get("写入校验失败。"));
             if(!createOnly&&File.Exists(file)){
                 for(int tries=0;;tries++){
                     try{File.Replace(tmp,file,backup);break;}
@@ -53,7 +53,7 @@ static partial class Store {
             users=new[]{d}.Concat(users.Where(u=>!SameName(u.Owner,d.Owner)&&u.Owner!="")).ToList();
             return;
         }
-        if(expectFile&&!File.Exists(FilePath))throw new IOException("找不到原数据文件，请检查磁盘。");
+        if(expectFile&&!File.Exists(FilePath))throw new IOException(Lang.Get("找不到原数据文件，请检查磁盘。"));
         Directory.CreateDirectory(Folder);
         var accounts=new[]{d}.Concat(users.Where(u=>!SameName(u.Owner,d.Owner)&&u.Owner!="")).ToList();
         if(backup==null&&d.Pref.AutoBackup&&File.Exists(FilePath)&&!File.Exists(Snapshot())){
@@ -73,9 +73,9 @@ static partial class Store {
     }
     public static string Relocate(Data d,string dir){
         dir=LocalPath(dir);
-        if(Same(dir,Folder))return "已在使用该目录。";
+        if(Same(dir,Folder))return Lang.Get("已在使用该目录。");
         var dest=Path.Combine(dir,"study.dat");
-        if(File.Exists(dest))throw new IOException("目标目录已有 study.dat。为避免覆盖，请选择空目录。");
+        if(File.Exists(dest))throw new IOException(Lang.Get("目标目录已有 study.dat。为避免覆盖，请选择空目录。"));
         Write(d);
         var old=FilePath;
         var backup=Backup(dir,"before-move");
@@ -88,17 +88,17 @@ static partial class Store {
         }
         FilePath=dest;
         try{File.Move(old,backup);}
-        catch{return "目录已切换，原文件仍保留在 "+old;}
-        return "已切换目录。原文件已作为加密备份保存在 "+backup;
+        catch{return Lang.Get("目录已切换，原文件仍保留在")+" "+old;}
+        return Lang.Get("已切换目录。原文件已作为加密备份保存在")+" "+backup;
     }
     public static void Export(string path,Data d){
-        if(!path.EndsWith(".study",StringComparison.OrdinalIgnoreCase))throw new IOException("请选择 .study 扩展名。");
+        if(!path.EndsWith(".study",StringComparison.OrdinalIgnoreCase))throw new IOException(Lang.Get("请选择 .study 扩展名。"));
         Write(d);
         var bytes=Encoding.UTF8.GetBytes(Json().Serialize(new StudyPack{
             Format="study-v1",Owner=d.Owner,Grade=d.Grade,Chats=d.Chats,Papers=d.Papers,Memories=d.Memories,
             Cards=d.Cards,Readings=d.Readings
         }));
-        if(bytes.Length>StudyPack.MaxBytes)throw new IOException("档案超过单个学习包大小限制。");
+        if(bytes.Length>StudyPack.MaxBytes)throw new IOException(Lang.Get("档案超过单个学习包大小限制。"));
         Atomic(path,bytes);
     }
 }
@@ -128,7 +128,7 @@ public class StudyPack {
                 return pack;
             }
         }catch(IOException){throw;}
-        catch(Exception){throw new InvalidOperationException("学习包损坏、版本不支持或内容不完整，未载入任何数据。");}
+        catch(Exception){throw new InvalidOperationException(Lang.Get("学习包损坏、版本不支持或内容不完整，未载入任何数据。"));}
     }
     void Validate(){
         Require(Format=="study-v1"&&Grade>=1&&Grade<=Learning.Grades.Length&&Chats!=null&&Papers!=null&&Memories!=null);
@@ -211,13 +211,13 @@ public class StudyPack {
     public string Model;
     public void CheckOwner(Data local){
         if(!string.IsNullOrEmpty(Owner)&&!Store.SameName(local.Owner,Owner))
-            throw new InvalidOperationException("学习包的用户名与当前用户不同，请先切换到对应的本地用户。");
+            throw new InvalidOperationException(Lang.Get("学习包的用户名与当前用户不同，请先切换到对应的本地用户。"));
         if((Grade>12||local.Grade>12)&&Grade!=local.Grade)
-            throw new InvalidOperationException("学习方向不一致，请选择对应项目的本地用户。");
+            throw new InvalidOperationException(Lang.Get("学习方向不一致，请选择对应项目的本地用户。"));
     }
     public async Task<Data> Merge(Data local,CancellationToken ct,Action<string> progress){
         CheckOwner(local);
-        if(local.Api()==null||local.BaseGrade==0)throw new InvalidOperationException("请先确认初始年级并检测 API 密钥。");
+        if(local.Api()==null||local.BaseGrade==0)throw new InvalidOperationException(Lang.Get("请先确认初始年级并检测 API 密钥。"));
         var json=Json();
         var next=json.Deserialize<Data>(json.Serialize(local));
         next.DebugBook=local.DebugBook;
@@ -280,10 +280,10 @@ public class StudyPack {
             Model=r.Model;return r;
         }
         if(fresh.Count>0&&local.NoMemory){
-            if(changed.Count==0)throw new InvalidOperationException("仅有新增记忆。请先开启个人记忆，再由模型合并。");
+            if(changed.Count==0)throw new InvalidOperationException(Lang.Get("仅有新增记忆。请先开启个人记忆，再由模型合并。"));
             next.Memories.AddRange(fresh);
         }else for(int start=0;start<fresh.Count;start+=32){
-            progress("正在合并个人记忆…");
+            progress(Lang.Get("正在合并个人记忆…"));
             var incoming=fresh.Skip(start).Take(32).ToArray();
             var current=next.Memories.Take(80).ToArray();
             var r=await Ask(PromptBook.Text(next,"合并 · 记忆"),new{current,incoming},true);
@@ -292,7 +292,7 @@ public class StudyPack {
                 result=json.Deserialize<MemoryChoice>(r.Text.Substring(r.Text.IndexOf('{'),r.Text.LastIndexOf('}')-r.Text.IndexOf('{')+1));
                 Require(result.keep.Distinct().Count()==result.keep.Length&&result.keep.All(i=>i>=0&&i<incoming.Length)&&
                     result.retire.Length<=result.keep.Length&&result.retire.All(i=>i>=0&&i<current.Length));
-            }catch{throw new InvalidOperationException("模型没有返回有效的记忆合并结果。");}
+            }catch{throw new InvalidOperationException(Lang.Get("模型没有返回有效的记忆合并结果。"));}
             foreach(int i in result.retire)next.Memories.Remove(current[i]);
             next.Memories.AddRange(result.keep.Select(i=>incoming[i]));
         }
@@ -301,7 +301,7 @@ public class StudyPack {
         foreach(var part in changed){
             int grade=part.Item1;string sub=part.Item2;
             bool Related(int id)=>id==grade||grade<=12&&id<=12;
-            progress($"正在合并{sub}学习进度  {++step} / {changed.Count}");
+            progress(Lang.Format("正在合并{0}学习进度  {1} / {2}",Lang.Get(sub),++step,changed.Count));
             var r=await Ask(PromptBook.Text(next,"合并 · 进度"),
                 new{subject=sub,grade=Learning.Grades[grade-1],current=Snapshot(local.Chats.Where(x=>Related(x.Grade)),sub),incoming=Snapshot(Chats.Where(x=>Related(x.Grade)),sub),
                     combinedExams=Scores(next.Papers.Where(x=>Related(x.Grade)),sub)});
@@ -323,60 +323,60 @@ partial class Study {
         void MoveTo(string dest){
             if(pending!=null)return;
             try{Info(Store.Relocate(data,dest));folder.Text=Store.Folder;}
-            catch(Exception ex){Info("目录未切换。"+ex.Message,true);}
+            catch(Exception ex){Info(Lang.Get("目录未切换。")+ex.Message,true);}
         }
         void Browse(){
             if(pending!=null)return;
-            using(var dialog=new System.Windows.Forms.FolderBrowserDialog{Description="选择存放学习数据库的本机文件夹，现有档案将一起迁移。",SelectedPath=Store.Folder}){
+            using(var dialog=new System.Windows.Forms.FolderBrowserDialog{Description=Lang.Get("选择存放学习数据库的本机文件夹，现有档案将一起迁移。"),SelectedPath=Store.Folder}){
                 if(dialog.ShowDialog(new ParentHandle(this))==System.Windows.Forms.DialogResult.OK)MoveTo(dialog.SelectedPath);
             }
         }
-        const string filterText="学习与记忆包 (*.study)|*.study";
+        string filterText=Lang.Get("学习与记忆包 (*.study)|*.study");
         void Extract(){
             if(pending!=null)return;
-            if(data.Grade==0){Info("请先选择初始年级。",true);return;}
-            var dialog=new SaveFileDialog{Title="提取学习与记忆包 · 明文文件，请妥善保管",DefaultExt=".study",Filter=filterText,FileName="学习记录-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".study"};
+            if(data.Grade==0){Info(Lang.Get("请先选择初始年级。"),true);return;}
+            var dialog=new SaveFileDialog{Title=Lang.Get("提取学习与记忆包 · 明文文件，请妥善保管"),DefaultExt=".study",Filter=filterText,FileName="学习记录-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".study"};
             try{
                 if(dialog.ShowDialog(this)!=true)return;
                 Store.Export(dialog.FileName,data);
-                Info($"已提取 {data.Chats.Count} 条记录、{data.Papers.Count} 份试卷和 {data.Memories.Count} 条记忆。\n"+dialog.FileName);
-            }catch(Exception ex){Info("提取失败。"+ex.Message,true);}
+                Info(Lang.Format("已提取 {0} 条记录、{1} 份试卷和 {2} 条记忆。\n",data.Chats.Count,data.Papers.Count,data.Memories.Count)+dialog.FileName);
+            }catch(Exception ex){Info(Lang.Get("提取失败。")+ex.Message,true);}
         }
-        var cancel=ActionBtn("取消合并",()=>pending?.Cancel(),false);
+        var cancel=ActionBtn(Lang.Get("取消合并"),()=>pending?.Cancel(),false);
         cancel.Visibility=Visibility.Collapsed;
         async void Import(){
             if(pending!=null)return;
-            if(data.BaseGrade==0||data.Api()==null){Info("请先确认初始年级并检测 API 密钥。",true);return;}
-            var dialog=new OpenFileDialog{Title="载入同一位学习者的学习与记忆包",DefaultExt=".study",Filter=filterText};
+            if(data.BaseGrade==0||data.Api()==null){Info(Lang.Get("请先确认初始年级并检测 API 密钥。"),true);return;}
+            var dialog=new OpenFileDialog{Title=Lang.Get("载入同一位学习者的学习与记忆包"),DefaultExt=".study",Filter=filterText};
             try{
                 if(dialog.ShowDialog(this)!=true)return;
                 var pack=StudyPack.Read(dialog.FileName);pack.CheckOwner(data);
-                string notice=$"请确认是同一位学习者的文件。\n\n文件年级：{Learning.Grades[pack.Grade-1]}    本机年级：{Learning.Grades[data.Grade-1]}\n{pack.Chats.Count} 条记录、{pack.Papers.Count} 份试卷、{pack.Memories.Count} 条记忆\n\n";
-                notice+="当前用户："+data.Owner+"。"+(string.IsNullOrEmpty(pack.Owner)?"旧文件未标记姓名，请仔细确认归属。":"")+"\n将把两边的学习摘要、部分提问和答题统计"+(data.NoMemory?"":"、相关记忆原话")+"发送给 "+Ai.Address(data.Api()).Host+" 进行合并，可能产生费用。";
-                if(data.NoMemory)notice+="个人记忆已关闭，新记忆仅在本地按原文去重保存。";
-                notice+="\n本机年级和密钥保持不变，写入前会保留加密备份。";
-                if(initial&&pack.Papers.Any(x=>x.Initial&&x.Result!=null))notice+="\n会沿用文件中已完成的基础测评。";
-                if(MessageBox.Show(this,notice,"载入并合并",MessageBoxButton.OKCancel,MessageBoxImage.Information,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
+                string notice=Lang.Format("请确认是同一位学习者的文件。\n\n文件年级：{0}    本机年级：{1}\n{2} 条记录、{3} 份试卷、{4} 条记忆\n\n",Lang.Get(Learning.Grades[pack.Grade-1]),Lang.Get(Learning.Grades[data.Grade-1]),pack.Chats.Count,pack.Papers.Count,pack.Memories.Count);
+                notice+=Lang.Get("当前用户：")+data.Owner+"。"+(string.IsNullOrEmpty(pack.Owner)?Lang.Get("旧文件未标记姓名，请仔细确认归属。"):"")+Lang.Get("\n将把两边的学习摘要、部分提问和答题统计")+(data.NoMemory?"":Lang.Get("、相关记忆原话"))+Lang.Get("发送给")+" "+Ai.Address(data.Api()).Host+" "+Lang.Get("进行合并，可能产生费用。");
+                if(data.NoMemory)notice+=Lang.Get("个人记忆已关闭，新记忆仅在本地按原文去重保存。");
+                notice+=Lang.Get("\n本机年级和密钥保持不变，写入前会保留加密备份。");
+                if(initial&&pack.Papers.Any(x=>x.Initial&&x.Result!=null))notice+=Lang.Get("\n会沿用文件中已完成的基础测评。");
+                if(MessageBox.Show(this,notice,Lang.Get("载入并合并"),MessageBoxButton.OKCancel,MessageBoxImage.Information,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
                 pending=new CancellationTokenSource();cancel.Visibility=Visibility.Visible;
                 var next=await pack.Merge(data,pending.Token,s=>Info(s));
                 pending.Token.ThrowIfCancellationRequested();
-                if(next==null){Info("本机已有这些记录，无需重复合并。");return;}
+                if(next==null){Info(Lang.Get("本机已有这些记录，无需重复合并。"));return;}
                 var backup=Store.Commit(next);
                 data=next;current=null;paper=null;error=draft=paperError="";
                 reported=pack.Model;verified=data.Api();
                 pending.Dispose();pending=null;Go(5);
-                MessageBox.Show(this,$"已合并。现在共有 {data.Papers.Count} 份试卷、{data.Memories.Count} 条个人记忆。\n可在学习计划中查看下一步。\n\n合并前的加密备份位于\n"+backup,"合并完成");
+                MessageBox.Show(this,Lang.Format("已合并。现在共有 {0} 份试卷、{1} 条个人记忆。\n可在学习计划中查看下一步。\n\n合并前的加密备份位于\n",data.Papers.Count,data.Memories.Count)+backup,Lang.Get("合并完成"));
             }catch(Exception ex){
-                Info((pending?.IsCancellationRequested==true?"已取消合并。":ex is IOException?ex.Message:Ai.Explain(ex))+" 本机进度未更改。",true);
+                Info((pending?.IsCancellationRequested==true?Lang.Get("已取消合并。"):ex is IOException?ex.Message:Ai.Explain(ex))+" "+Lang.Get("本机进度未更改。"),true);
             }finally{
                 pending?.Dispose();pending=null;cancel.Visibility=Visibility.Collapsed;
             }
         }
-        var location=Pair(Col(T("数据库位置",17,ink,true),M(folder,0,7,10)),Row(ActionBtn("选择文件夹",Browse,false),M(ActionBtn("恢复默认",()=>MoveTo(Store.Root),false),8)));
-        var buttons=Row(ActionBtn("提取",Extract,false),M(ActionBtn("载入并合并",Import),8),M(cancel,8));
-        var packRow=Pair(Col(T("学习记录与记忆包",17,ink,true),M(T("包含课堂对话、试卷、计划和个人记忆。",13,muted),0,6)),buttons);
+        var location=Pair(Col(T(Lang.Get("数据库位置"),17,ink,true),M(folder,0,7,10)),Row(ActionBtn(Lang.Get("选择文件夹"),Browse,false),M(ActionBtn(Lang.Get("恢复默认"),()=>MoveTo(Store.Root),false),8)));
+        var buttons=Row(ActionBtn(Lang.Get("提取"),Extract,false),M(ActionBtn(Lang.Get("载入并合并"),Import),8),M(cancel,8));
+        var packRow=Pair(Col(T(Lang.Get("学习记录与记忆包"),17,ink,true),M(T(Lang.Get("包含课堂对话、试卷、计划和个人记忆。"),13,muted),0,6)),buttons);
         return Card(Col(location,M(new Border{Height=1,Background=Art.B(edge)},0,16,0,16),packRow,
-            M(T("提取的是明文文件，请妥善保管。不会导出 API 密钥和闲聊原文。",13,warn),0,7),M(status,0,10)));
+            M(T(Lang.Get("提取的是明文文件，请妥善保管。不会导出 API 密钥和闲聊原文。"),13,warn),0,7),M(status,0,10)));
     }
     sealed class ParentHandle:System.Windows.Forms.IWin32Window {
         public IntPtr Handle{get;}

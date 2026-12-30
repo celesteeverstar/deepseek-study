@@ -105,7 +105,7 @@ partial class Study {
         }
     }
     void MathBoard(){
-        Modal("公式与作图",s=>{
+        Modal(Lang.Get("公式与作图"),s=>{
             var input=Field(@"\frac{1}{2} + \frac{1}{4} = \frac{3}{4}",220);
             var view=Col();
             void Render(){
@@ -115,12 +115,12 @@ partial class Study {
                     if(Regex.IsMatch(code,"^(函数|三角形|圆|矩形)"))view.Children.Add(Plot(code));
                     else view.Children.Add(ScrollFormula(code));
                     s.Note.Text="";
-                }catch(Exception){s.Note.Text="请按示例输入数字，并检查是否能组成图形。";}
+                }catch(Exception){s.Note.Text=Lang.Get("请按示例输入数字，并检查是否能组成图形。");}
             }
             var samples=new WrapPanel();
-            foreach(var example in new[]{("分数",input.Text),("方程",@"x^2 + 2x + 1 = 0"),("根式",@"\sqrt{a^2+b^2}"),("三角形","三角形 3 4 5"),("圆","圆 5"),("矩形","矩形 6 4"),("一次函数","函数 0 1 2"),("二次函数","函数 1 0 -3")})
-                samples.Children.Add(M(ActionBtn(example.Item1,()=>{input.Text=example.Item2;Render();},false),0,0,6,6));
-            s.Add(samples,T("选择示例再改数字。函数按 a b c 绘制 y = ax² + bx + c，每格 1 单位。三角形填写三边长。",14,muted),input,ActionBtn("绘制",Render),view);
+            foreach(var example in new[]{(Lang.Get("分数"),input.Text),(Lang.Get("方程"),@"x^2 + 2x + 1 = 0"),(Lang.Get("根式"),@"\sqrt{a^2+b^2}"),("三角形","三角形 3 4 5"),("圆","圆 5"),("矩形","矩形 6 4"),(Lang.Get("一次函数"),"函数 0 1 2"),(Lang.Get("二次函数"),"函数 1 0 -3")})
+                samples.Children.Add(M(ActionBtn(Lang.Get(example.Item1),()=>{input.Text=example.Item2;Render();},false),0,0,6,6));
+            s.Add(samples,T(Lang.Get("选择示例再改数字。函数按 a b c 绘制 y = ax² + bx + c，每格 1 单位。三角形填写三边长。"),14,muted),input,ActionBtn(Lang.Get("绘制"),Render),view);
             Render();
         },680);
     }
