@@ -41,7 +41,7 @@ partial class Study {
         var tip=new[]{Lang.Get("先取个昵称。档案保存在本机，已有用户可从左下角切换。"),
             Lang.Get("按在读年级学习，或在「项目专精」选择一个或多个备考目标。"),
             Lang.Get("准备好自己的 API 密钥，填入后检测连接。云端可能收费，也可在「切换模型」中使用本机服务。"),
-            Lang.Get("模型已配置。完成一次基础测评后，就能进入首页。作答进度会自动保存。")};
+            Lang.Get("模型已配置。可以从已有题库开始测评，或跳过初测进入首页。")};
         return M(Card(Col(FitRow(steps),M(T(tip[step-1],13,muted),0,8)),light,15,14,null),0,0,0,12);
     }
 
@@ -115,4 +115,3 @@ partial class Study {
         },704,710);
     }
 }
-

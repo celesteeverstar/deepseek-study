@@ -57,7 +57,7 @@ static partial class Learning {
         GroupOf("日语能力 JLPT",Enumerable.Range(1,5).Select(i=>Add("JLPT N"+(6-i),"文字词汇","语法","阅读理解","听力文本")).ToArray());
         GroupOf("剑桥英语",new[]{"Pre A1 Starters","A1 Movers","A2 Flyers","A2 Key","B1 Preliminary","B2 First","C1 Advanced","C2 Proficiency"}
             .Select(level=>Add("剑桥 "+level,"阅读理解","写作表达","听力文本","口语情境")).ToArray());
-        HigherMath=Add("高等数学","极限与连续","微分学","积分学","级数与微分方程");
+        HigherMath=Add("高等数学","极限与连续","微分学","积分学","级数与微分方程","综合练习");
         GroupOf("高等数学",HigherMath);
         Grades=names.ToArray();tracks=modules.ToArray();
     }
@@ -99,6 +99,7 @@ partial class Study {
     void ChangeDirection(int id,List<int> selected=null){
         if(!Learning.ValidGrade(id)||pending!=null)return;
         FlushAnswers();
+        bankId=bankFilter="";
         int old=data.Grade,baseGrade=data.BaseGrade,year=data.BaseYear;
         var previous=data.Projects;
         data.Projects=selected==null?Learning.SelectedProjects(data):new List<int>(selected);

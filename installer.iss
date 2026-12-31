@@ -17,7 +17,7 @@ AppVersion={#Version}
 AppPublisher=天缘不死星
 AppPublisherURL=https://github.com/celesteeverstar/deepseek-study
 AppSupportURL=mailto:3123074100@qq.com
-VersionInfoVersion={#Version}.5
+VersionInfoVersion={#Version}.2
 DefaultDirName={localappdata}\Programs\DeepseekStudy
 PrivilegesRequired=lowest
 MinVersion=10.0
@@ -351,4 +351,3 @@ begin
     WizardForm.FinishedLabel.Caption := SkipReason + ' ' + CustomMessage('StudyLater') +
     (#13#10) + CustomMessage('StudyFinish');
 end;
-

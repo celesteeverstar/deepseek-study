@@ -90,12 +90,12 @@ static class SpeechEngine {
         public Word[] words{get;set;}
     }
     static JavaScriptSerializer Json()=>new JavaScriptSerializer{MaxJsonLength=12582912};
-    public static async Task<Result> Local(VoiceConfig cfg,string text,byte[] samples,CancellationToken stop,bool guide=false,double speed=1,bool probe=false){
+    public static async Task<Result> Local(VoiceConfig cfg,string text,byte[] samples,CancellationToken stop,bool guide=false,double speed=1,bool probe=false,bool japanese=false){
         string root=AppDomain.CurrentDomain.BaseDirectory;
         string py=FilePath.Combine(root,@"Speech\Runtime\python.exe");
-        SpeechPackages.Require(root,cfg,guide,!guide&&samples==null,samples!=null||(probe&&!cfg.Remote()));
+        SpeechPackages.Require(root,cfg,guide||japanese,!guide&&!japanese&&samples==null,samples!=null||(probe&&!cfg.Remote()));
         string model=samples==null?cfg.Tts:cfg.Detector;
-        var input=Json().Serialize(new{action=probe?"probe":guide?"guide":samples==null?"speak":"assess",text,model,voice=cfg.Voice,speed,audio=samples==null?"":Convert.ToBase64String(samples),detector=probe?cfg.Detector:null,remote=cfg.Remote()});
+        var input=Json().Serialize(new{action=japanese?"japanese":probe?"probe":guide?"guide":samples==null?"speak":"assess",text,model,voice=cfg.Voice,speed,audio=samples==null?"":Convert.ToBase64String(samples),detector=probe?cfg.Detector:null,remote=cfg.Remote()});
         using(var p=new Process{StartInfo=new ProcessStartInfo(py,"-B -X utf8 voice.py"){
             WorkingDirectory=root,UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true,
             RedirectStandardError=true,CreateNoWindow=true,StandardOutputEncoding=Encoding.UTF8

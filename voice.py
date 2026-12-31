@@ -90,6 +90,33 @@ def pack_audio(x, rate):
     return base64.b64encode(buf.getvalue()).decode()
 
 
+def japanese(req):
+    # Synchronous retrieval only, never open the default playback device here.
+    import espeakng_loader as loader
+    dll = C.CDLL(loader.get_library_path())
+    dll.espeak_Initialize.argtypes = [C.c_int, C.c_int, C.c_char_p, C.c_int]
+    rate = dll.espeak_Initialize(2, 0, str(Path(loader.get_data_path()).parent).encode(), 0x8000)
+    if rate < 1 or dll.espeak_SetVoiceByName(b"ja") != 0:
+        raise ValueError("日语语音不可用。")
+    dll.espeak_SetParameter(1, int(145 * req.get("speed", 1)), 0)
+    chunks = []
+    @C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_int, C.c_void_p)
+    def receive(ptr, length, events):
+        if ptr and length > 0:
+            chunks.append(C.string_at(ptr, length * 2))
+        return 0
+    dll.espeak_SetSynthCallback(receive)
+    text = req["text"][:260].encode("utf-8")
+    dll.espeak_Synth.argtypes = [C.c_char_p, C.c_size_t, C.c_uint, C.c_int, C.c_uint, C.c_uint, C.c_void_p, C.c_void_p]
+    if dll.espeak_Synth(text, len(text) + 1, 0, 1, 0, 1, None, None) or not chunks:
+        raise ValueError("日语合成失败。")
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setparams((1, 2, rate, 0, "NONE", ""))
+        w.writeframes(b"".join(chunks))
+    return {"audio": base64.b64encode(buf.getvalue()).decode()}
+
+
 def speak(req):
     voice = req["voice"]
     if voice not in {"af_heart", "am_michael", "bf_emma"}:
@@ -235,7 +262,7 @@ if __name__ == "__main__":
         import numpy as np
         import onnxruntime as ort
         args = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
-        result = {"speak": speak, "guide": guide, "assess": assess, "probe": probe}[args["action"]](args)
+        result = {"japanese": japanese, "speak": speak, "guide": guide, "assess": assess, "probe": probe}[args["action"]](args)
     except Exception as err:
         log_failure(args, err)
         if isinstance(err, (OSError, ImportError)):

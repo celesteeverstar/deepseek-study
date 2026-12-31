@@ -114,7 +114,8 @@ static class Art {
         "M9 6 A3 3 0 0 1 15 6 V12 A3 3 0 0 1 9 12 Z M5 11 A7 7 0 0 0 19 11 M12 18 V21 M8 21 H16",
         "M4 14 V12 A8 8 0 1 1 20 12 V14 M4 13 H8 V20 H5 Q3 20 3 18 V15 Q3 13 4 13 M20 13 H16 V20 H19 Q21 20 21 18 V15 Q21 13 20 13",
         "M3 10 V14 M7 6 V18 M12 3 V21 M17 7 V17 M21 10 V14",
-        "M4 20 L5 15 L17 3 L21 7 L9 19 Z M14 6 L18 10 M13 20 H21"};
+        "M4 20 L5 15 L17 3 L21 7 L9 19 Z M14 6 L18 10 M13 20 H21",
+        "M3 7 L12 3 L21 7 L12 11 Z M3 12 L12 16 L21 12 M3 17 L12 21 L21 17"};
     public static Image Icon(int i,string color,double size=21){
         var g=new DrawingGroup();using(var d=g.Open()){
             d.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,24,24));

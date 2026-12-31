@@ -28,7 +28,7 @@
     <EmbeddedResource Include="voice.py;speech-files.iss">
       <LogicalName>%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
-    <Reference Include="System.IO.Compression;System.IO.Compression.FileSystem;System.Xaml;WindowsBase;PresentationCore;PresentationFramework;System.Web.Extensions;System.Windows.Forms;System.Net.Http;System.Security;System.Drawing" />
+    <Reference Include="System.Speech;System.IO.Compression;System.IO.Compression.FileSystem;System.Xaml;WindowsBase;PresentationCore;PresentationFramework;System.Web.Extensions;System.Windows.Forms;System.Net.Http;System.Security;System.Drawing" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.22621.3233" PrivateAssets="all" />
   </ItemGroup>

@@ -153,10 +153,11 @@ public class StudyPack {
         }
         foreach(var p in Papers){
             Require(Guid.TryParseExact(p.Id,"N",out _)&&ids.Add(p.Id)&&Learning.ValidGrade(p.Grade)&&Valid(p.Time,32));
+            Require(p.Coverage==null||p.Initial&&p.Coverage.Length>=1&&p.Coverage.Length<=16&&p.Coverage.Distinct().Count()==p.Coverage.Length&&p.Coverage.All(a=>Subject(p.Grade,a)));
             Require(p.PublicSources!=null&&p.PublicSources.Length<=18&&p.PublicSources.All(ExamSources.Allowed));
-            Require(p.Initial?p.Subject=="基础测评"&&p.Size>=p.Areas().Length&&p.Size<=16:Subject(p.Grade,p.Subject)&&p.Size>=5&&p.Size<=30);
+            Require(p.Initial?p.Subject=="基础测评"&&p.Size>=p.Areas().Length&&p.Size<=16:Subject(p.Grade,p.Subject)&&p.Size>=1&&p.Size<=30);
             Require(p.Items.Count<=p.Size&&(p.Items.Count==p.Size||p.Items.Count==0||!p.Initial&&p.Items.Count%5==0));
-            foreach(var i in p.Items)Require(p.Areas().Contains(i.subject)&&Valid(i.topic,900)&&Valid(i.q,900)&&Valid(i.why,900)&&
+            foreach(var i in p.Items)Require(p.Areas().Contains(i.subject)&&Valid(i.topic,900)&&Valid(i.q,4800)&&i.Origin!=null&&i.Origin.Length<=240&&Valid(i.why,900)&&
                 i.Valid()&&(i.Mistake==""||p.Result!=null&&i.Wrong())&&(p.Result==null||!i.Written()||!i.Answered()||i.Passed.HasValue&&Valid(i.Feedback,900)));
             if(p.Locked||p.Result!=null)Require(p.Items.Count==p.Size&&p.Answered()>0&&(!p.Initial||p.Items.All(i=>!i.Blank())&&p.Areas().All(a=>p.Items.Any(i=>i.subject==a))));
             if(p.Result!=null)Require(p.Locked&&Valid(p.Result.summary)&&p.Result.plans.Length==p.Areas().Length&&p.Result.plans.All(PlanOk));

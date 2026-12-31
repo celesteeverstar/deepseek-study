@@ -19,7 +19,7 @@ partial class Study:Window {
     Data activeData;
     Data data {
         get=>activeData;
-        set{activeData=value;Learning.Bind(value?.CustomExams);}
+        set{if(activeData!=value)ResetVocabulary();activeData=value;Learning.Bind(value?.CustomExams);}
     }
     public Grid root=new Grid();
     Grid body;
@@ -29,7 +29,7 @@ partial class Study:Window {
     CancellationTokenSource pending;
     Lesson current;
     string draft="",error="";
-    static readonly string[] labels={"今天","提问与练习","学习计划","知识笔记","学习记录","设置","考试","随便聊聊","个人记忆","首次设置","数据切换 · 本地","切换学习方向","复习与分析","学习工具","开发者模式"};
+    static readonly string[] labels={"今天","提问与练习","学习计划","知识笔记","学习记录","设置","考试","自由对话","个人记忆","首次设置","数据切换 · 本地","切换学习方向","复习与分析","资源中心","开发者模式","词汇训练"};
     public Study(Data d){
         data=d;Title=Lang.Get("deepseek伴学 · 测试版");
         foreach(var c in data.Chats.Where(x=>x.Closing&&x.Attempts==0&&!x.Unscored))c.Closing=false;
@@ -53,7 +53,8 @@ partial class Study:Window {
         calendarTimer.Start();
         answerTimer.Tick+=(s,e)=>FlushAnswers();
         ContentRendered+=StartupCheck;
-        Closing+=(s,e)=>{updateStop.Cancel();FlushAnswers();StopVoice();calendarTimer.Stop();pending?.Cancel();};
+        ContentRendered+=(s,e)=>AutoResources();
+        Closing+=(s,e)=>{StopVocabulary();updateStop.Cancel();FlushAnswers();StopVoice();calendarTimer.Stop();pending?.Cancel();};
         Go(0);
     }
     static readonly ControlTemplate template=(ControlTemplate)XamlReader.Parse(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>
@@ -117,6 +118,7 @@ partial class Study:Window {
     void Go(int n){
         if(pending!=null)return;
         if(n!=5)versionPresses=0;
+        if(n==5&&page!=5)settingsPage=0;
         if(n==14&&Lab.Current==null)n=5;
         FlushAnswers();
         LeaveReading();
@@ -128,7 +130,7 @@ partial class Study:Window {
             current=null;filter="";error="";draft="";
         }
         if(data.Owner=="")n=10;
-        else if(initial&&n!=5&&n!=8&&n!=10&&n!=11&&n!=14)n=9;
+        else if(initial&&n!=5&&n!=8&&n!=10&&n!=11&&n!=14&&n!=13)n=9;
         if(n==1&&!Learning.Subjects(grade).Contains(subject))subject=Learning.Subjects(grade)[0];
         if(!initial&&n==9)n=0;
         if(n==6&&page!=6){paper=null;paperError="";}
@@ -140,6 +142,7 @@ partial class Study:Window {
             LoadSubject(subject);
         if(n!=page)filter="";
         page=n;Draw();
+        if(n==0||n==13||n==6)AutoResources();
     }
     void LoadSubject(string sub){
         subject=sub;
@@ -174,6 +177,7 @@ partial class Study:Window {
         }
     }
     void Draw(){
+        StopVocabulary();
         SetAppearance();
         Title=Lang.Get(Lab.Current==null?"deepseek伴学 · 测试版":"deepseek伴学 · 开发者模式 · 临时数据");
         apiInput=null;loginInput=null;
@@ -181,11 +185,11 @@ partial class Study:Window {
         var nav=Col();
         Button Nav(int i){
             bool on=page==i||i==5&&page==8;string color=on?blue:"4B597F";
-            var b=Btn(Row(Icon(i<6?i:i==6?14:i==7?16:i==8?15:i==13?9:2,color),M(T(Lang.Get(labels[i]),Lang.Index==2?14:15,color,on),13)),()=>Go(i),on?"DCE6FF":"Transparent",14,8,null,true);
+            var b=Btn(Row(Icon(i<6?i:i==6?14:i==7?16:i==8?15:i==13?23:i==15?3:2,color),M(T(Lang.Get(labels[i]),Lang.Index==2?14:15,color,on),13)),()=>Go(i),on?"DCE6FF":"Transparent",14,8,null,true);
             b.IsEnabled=pending==null;return M(b,0,0,0,4);
         }
         if(initial&&data.Owner!="")nav.Children.Add(Nav(9));
-        else if(!initial&&data.Owner!="")foreach(int i in new[]{0,1,6,12,13,2,3,4,7})nav.Children.Add(Nav(i));
+        else if(!initial&&data.Owner!="")foreach(int i in new[]{0,1,15,6,12,2,3,4,7})nav.Children.Add(Nav(i));
         var now=today();
         var calendar=Row(M(Card(T(now.Day.ToString("00"),22,blue,true),white,7,12,edge),0,0,10),
             Col(T(now.ToString("dddd",Lang.Culture),16,ink,true),T(now.ToString(Lang.Index==2?"MMM yyyy":"yyyy年M月",Lang.Culture),12,muted)));
@@ -197,6 +201,7 @@ partial class Study:Window {
             var dev=Btn(Row(Icon(5,blue,18),M(T(Lang.Get("开发者模式"),14,blue,true),8)),()=>Go(14),light,9,9,edge,true);
             dev.IsEnabled=pending==null;bottom.Children.Add(dev);
         }
+        if(data.Owner!=""&&data.BaseGrade!=0)bottom.Children.Add(Nav(13));
         ((Border)bottom.Children[0]).Height=1;
         var rail=Card(Between(M(calendar,10,23,0,27),new NavigationScroll(nav),bottom),"EFF3FF",0,0,null);
         rail.Padding=new Thickness(14,0,14,16);root.Children.Add(rail);
@@ -216,6 +221,7 @@ partial class Study:Window {
         if(page==8)heading.Children.Add(M(ActionBtn(Lang.Get("返回设置"),()=>Go(5),false),14));
         if(Lab.Current==null&&data.DebugBook?.Active==true)
             heading.Children.Add(M(Btn(T(Lang.Get("调试记录中"),12,warn,true),()=>Go(5),white,7,4,edge),10));
+        if(data.NoticeChanged&&page!=13)heading.Children.Add(M(WB("考纲提醒",()=>Go(13)),10));
         if(page==0)heading.Children.Add(M(Btn(T(Lang.Get("换插图"),12,muted),Gallery,"Transparent",9,4,edge),14,2));
         body=new Grid();
         var main=Between(M(Pair(FitRow(heading),tools),32,23,32,20),body);
@@ -223,7 +229,8 @@ partial class Study:Window {
         if(page==10){Accounts();return;}
         if(page==11){Direction();return;}
         if(page==14){DeveloperPanel();return;}
-        if(page==12){ReviewHome();return;}if(page==13){ToolHome();return;}
+        if(page==15){Vocabulary();return;}
+        if(page==12){ReviewHome();return;}if(page==13){ResourceHome();return;}
         switch(page){case 0:Home();break;case 1:Classroom();break;case 2:case 3:case 4:Archive();break;case 5:Settings();break;case 6:Tests();break;case 7:Classroom();break;case 8:Personal();break;case 9:Setup();break;}
     }
     void ShowList(StackPanel p){body.Children.Add(Scroll(M(p,32,2,32,30)));}
@@ -353,11 +360,11 @@ partial class Study:Window {
     void Settings(){
         if(Lab.Current?.Simulating==true){
             var demo=Col(VersionPanel(),M(Card(Pair(T(Lang.Get("教学请求正在使用模拟接口"),15,ink,true),ActionBtn(Lang.Get("开发者模式"),()=>Go(14),false))),0,14));
-            AddSettingsPanels(demo);return;
+            SettingsLayout(demo);return;
         }
         Profile target;
         try{target=Ai.Target(data.Api(),serviceUrl,serviceModel);}
-        catch(ArgumentException e){AddSettingsPanels(Col(VersionPanel(),Card(T(e.Message,14,warn))));return;}
+        catch(ArgumentException e){SettingsLayout(Col(VersionPanel(),Card(T(e.Message,14,warn))));return;}
         bool saved=target==data.Api();
         var box=new PasswordBox{MaxLength=2048,FontSize=16,Padding=new Thickness(12,11,12,11),
             BorderThickness=new Thickness(1),BorderBrush=B("C9D5ED"),Background=B(white),Foreground=B(ink)};
@@ -424,24 +431,6 @@ partial class Study:Window {
             var back=ActionBtn(data.BaseGrade==0?Lang.Get("选择初始年级"):Lang.Get("返回基础测评"),()=>Go(9),true,7);
             panel.Children.Add(M(back,0,15));
         }
-        AddSettingsPanels(panel);
-    }
-    void AddSettingsPanels(StackPanel panel){
-        panel.Children.Insert(1,M(LibraryPanel(),0,14));
-        panel.Children.Insert(0,M(LanguagePanel(),0,0,0,14));
-        if(initial&&Lab.Current==null&&data.BaseGrade!=0){
-            panel.Children.Insert(0,WelcomeSteps(data.Api()==null?3:4));
-            var back=panel.Children.OfType<Button>().LastOrDefault();
-            if(back!=null&&data.Api()!=null){panel.Children.Remove(back);panel.Children.Insert(1,M(back,0,0,0,12));}
-        }
-        if(data.DebugBook?.Active==true&&Lab.Current==null)
-            panel.Children.Add(M(Card(Pair(T(Lang.Get("此档案正在记录模型请求，仅本次运行有效。"),14,warn,true),
-                ActionBtn(Lang.Get("停止并清空"),()=>{data.DebugBook=null;Draw();},false))),0,16));
-        panel.Children.Add(M(PreferencePanel(),0,16));
-        panel.Children.Add(M(ExtraSettings(),0,16));
-        panel.Children.Add(M(VoicePanel(),0,16));
-        if(Lab.Current==null)panel.Children.Add(M(StoragePanel(),0,16));
-        panel.MaxWidth=760;
-        ShowList(panel);
+        SettingsLayout(panel);
     }
 }

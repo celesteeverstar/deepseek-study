@@ -39,31 +39,6 @@ partial class Study {
         }
         return msg;
     }
-    void ToolHome(){
-        var p=Col();
-        void Item(string title,string detail,string name,Action action,int icon){
-            var left=Pair(Row(Icon(icon,blue,24),M(T(title,18,ink,true),12)),ActionBtn(name,action,false,6));
-            p.Children.Add(M(Card(Col(left,M(T(detail,14,muted),36,5,7))),0,0,0,13));
-        }
-        Item(Lang.Get("教材知识库"),Lang.Get("导入教材、校对页面，选定课堂和考试应参考的内容。"),Lang.Get("管理教材"),Library,3);
-        Item(Lang.Get("数学画板"),Lang.Get("查看分式、根式和方程，按参数画图。"),Lang.Get("公式与作图"),MathBoard,14);
-        Item(Lang.Get("复习与分析"),Lang.Get("查看今日复习、错题原因和最近试卷的表现。"),Lang.Get("查看复习"),()=>{reviewSection=0;Go(12);},2);
-        if(data.Grade<=12||EnglishArea(data.Grade,subject)){
-            Item(Lang.Get("英语听说"),Lang.Get("和老师进行情景对话，或听完英文后作答。"),Lang.Get("进入英语课堂"),()=>OpenSubject(data.Grade<=12?"英语":subject),20);
-            Item(Lang.Get("跟读历史"),Lang.Get("对比同一句话的多次发音检测结果。"),Lang.Get("对比表现"),ReadHistory,21);
-            Item(Lang.Get("英语单词本"),Lang.Get("收藏单词、查看例句并听写。"),Lang.Get("开始听写"),()=>{reviewSection=3;reviewFilter="";Go(12);},18);
-        }
-        Item(Lang.Get("模型与用量"),Lang.Get("查看每次模型请求的用量、费用估算和预算。"),Lang.Get("查看用量"),UsagePanel,5);
-        ShowList(p);
-    }
-    Border ExtraSettings(){
-        var controls=Wrap(ActionBtn(Lang.Get("模型与用量"),UsagePanel,false),ActionBtn(Lang.Get("外观与休息"),DisplayPanel,false));
-        if(Lab.Current==null){
-            controls.Children.Add(ActionBtn(Lang.Get("环境诊断与修复"),DiagnosticsPanel,false));
-            controls.Children.Add(ActionBtn(Lang.Get("备份与恢复"),BackupPanel,false));
-        }
-        return Card(Col(T(Lang.Get("使用偏好与维护"),17,ink,true),M(controls,0,12)));
-    }
     void DisplayPanel(){
         var opt=data.Pref;
         Modal(Lang.Get("外观与休息"),s=>{

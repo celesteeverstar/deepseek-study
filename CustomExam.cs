@@ -21,7 +21,7 @@ public sealed class CustomExam {
     internal static bool Valid(CustomExam x)=>x!=null&&x.Id>=100000&&
         !string.IsNullOrWhiteSpace(x.Name)&&x.Name.Length<=32&&!x.Name.Any(char.IsControl)&&
         !string.IsNullOrWhiteSpace(x.Scope)&&x.Scope.Length<=2200&&x.Areas!=null&&x.Areas.Length>=1&&x.Areas.Length<=8&&
-        x.Areas.All(a=>!string.IsNullOrWhiteSpace(a)&&a.Length<=32&&a!="随便聊聊"&&a!="基础测评"&&a!="全部学科"&&!a.Any(char.IsControl))&&
+        x.Areas.All(a=>!string.IsNullOrWhiteSpace(a)&&a.Length<=32&&a!="随便聊聊"&&a!="自由对话"&&a!="基础测评"&&a!="全部学科"&&!a.Any(char.IsControl))&&
         x.Areas.Distinct(StringComparer.OrdinalIgnoreCase).Count()==x.Areas.Length&&
         x.Links!=null&&x.Links.Length<=2500&&Lines(x.Links).Length<=3&&Lines(x.Links).All(ExamSources.Allowed);
     internal string Description()=>new JavaScriptSerializer().Serialize(new{project=Name,range=Scope,subjects=Areas});
@@ -49,7 +49,7 @@ partial class Study {
             var scope=Area(old?.Scope??"",2200,108);
             var subjects=Area(old==null?"":string.Join("\n",old.Areas),265,63);
             var links=Area(old?.Links??"",2500,60);
-            var online=new CheckBox{IsChecked=old?.Online??true,Content=T(Lang.Get("考前联网检索公开资料"),14,ink,true)};
+            var online=new CheckBox{IsChecked=old?.Online??true,Content=T(Lang.Get("允许联网检索公开试题"),14,ink,true)};
             // A paper, textbook or card already refers to the original subject text.
             if(old!=null){subjects.IsReadOnly=true;name.IsReadOnly=true;}
             s.Add(T(Lang.Get("项目名称，例如 A 项目"),14,ink,true),name,T(Lang.Get("考试说明和知识点范围"),14,ink,true),scope,
@@ -85,40 +85,6 @@ partial class Study {
     FrameworkElement ProjectSourceInfo(CustomExam project){
         return Card(Col(Pair(Short(project.Name,15,ink,true,320),ActionBtn(Lang.Get("编辑考试范围"),()=>EditCustom(project,false),false)),
             M(T(ReviewThread.Clip(project.Scope,220),14,ink),0,6),
-            M(T(project.Online&&!data.LocalOnly&&Lab.Current==null?Lang.Get("出题前会检索资料并请你核对来源。"):Lang.Get("仅按填写的范围出题，不联网检索。"),13,blue),0,6)),white,13);
-    }
-    async Task PrepareSources(Paper p,CancellationToken ct){
-        var x=Learning.Custom(p.Grade);
-        if(x==null||p.Research!=null)return;
-        if(!x.Online||data.LocalOnly||Lab.Current!=null){p.Research="";return;}
-        working=Lang.Get("正在查询考试大纲和公开样题…");Draw();
-        var pages=await ExamSources.Search(x,p.Initial?"":p.Subject,ct);
-        ct.ThrowIfCancellationRequested();
-        var selected=new List<ExamSources.Source>();
-        bool ok=false;
-        Modal(Lang.Get("核对命题资料"),s=>{
-            s.Add(T(pages.Count==0?Lang.Get("未找到可用资料。可取消并补充链接，或只按填写的范围出题。"):Lang.Get("搜索结果不代表官方题库。请核对相关性，只勾选可信资料。模型将据此编写原创练习。"),14,ink));
-            if(pages.Count(p1=>p1.Provided)<CustomExam.Lines(x.Links).Length)s.Add(T(Lang.Get("有指定链接未能读取，请核对下方来源。"),13,warn));
-            var selections=new List<CheckBox>();
-            foreach(var page in pages){
-                var pick=new CheckBox{Content=T(Lang.Get(page.Provided?"指定资料":page.Full?"网页摘录":"搜索摘要")+" · "+page.Title,15,ink,true),IsChecked=false};
-                selections.Add(pick);
-                var address=Area(page.Url,4096,52);address.IsReadOnly=true;
-                var content=Area(page.Body,5000,145);content.IsReadOnly=true;
-                s.Add(Card(Col(pick,M(address,0,6),M(content,0,5)),light,13));
-            }
-            var use=ActionBtn(Lang.Get("按勾选资料出题"),()=>{
-                selected=pages.Where((v,i)=>selections[i].IsChecked==true).ToList();
-                if(selected.Count==0){s.Note.Text=Lang.Get("请选择资料或改用考试范围。");return;}
-                ok=true;s.Close();
-            });
-            use.IsEnabled=pages.Count>0;
-            s.Add(Wrap(use,ActionBtn(Lang.Get("只按范围出题"),()=>{ok=true;s.Close();},false),ActionBtn(Lang.Get("取消"),s.Close,false)));
-        },685,790);
-        ct.ThrowIfCancellationRequested();
-        if(!ok){pending.Cancel();ct.ThrowIfCancellationRequested();}
-        p.Research=selected.Count==0?"":new JavaScriptSerializer().Serialize(selected.Select(a=>new{title=a.Title,excerpt=a.Body}).ToArray());
-        var links=selected.Select(x1=>x1.Url).ToArray();
-        p.PublicSources=p.Items.Count==0?links:p.PublicSources.Concat(links).Distinct().Take(18).ToArray();
+            M(T(project.Online&&!data.LocalOnly&&Lab.Current==null?Lang.Get("可在资源中心搜索、核对和导入原题。"):Lang.Get("当前仅使用已导入的题库。"),13,blue),0,6)),white,13);
     }
 }

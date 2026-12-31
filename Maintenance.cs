@@ -12,7 +12,7 @@ using System.Windows.Controls;
 using static Art;
 
 static class StudyUpdates {
-    internal const string Current="v1.0.0-beta.4";
+    internal const string Current="v1.3.0-beta.1";
     const string Releases="https://github.com/celesteeverstar/deepseek-study/releases/tag/";
     internal sealed class Release {
         public string tag_name {get;set;}

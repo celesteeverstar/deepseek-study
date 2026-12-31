@@ -86,7 +86,7 @@ partial class Study {
         };
         if(social){
             var clear=ActionBtn(Lang.Get("清空聊天"),()=>{
-            if(MessageBox.Show(this,Lang.Get("删除闲聊记录？个人记忆和学习记录会保留。"),Lang.Get("随便聊聊"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            if(MessageBox.Show(this,Lang.Get("删除闲聊记录？个人记忆和学习记录会保留。"),Lang.Get("自由对话"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
             current=null;data.Talk=null;draft=error="";Save();Go(7);
             },false);
             clear.IsEnabled=!empty;
@@ -173,10 +173,10 @@ partial class Study {
             field.Loaded+=(s,e)=>{field.Focus();field.CaretIndex=field.Text.Length;};
             if(!social&&c.Attempts==0&&c.Turns.Count>=4&&connected)
                 footer.Children.Add(M(T(Lang.Get("已答过但没计数？点右上角「完成本段」可补记。"),13,blue),3,0,0,7));
-            var helpers=Row();
+            var helpers=Row(M(Btn(Row(Icon(9,blue,16),M(T(Lang.Get("拍照 / 文件讲题"),13,blue,true),5)),()=>PhotoQuestion(field),light,10,6),0,0,7));
             if(!social){
                 helpers.Children.Add(M(Btn(T(Lang.Get("标记不熟"),13,blue,true),()=>MarkFocus(c.Subject,field.Text),light,10,6),0,0,7));
-                helpers.Children.Add(Btn(Row(Icon(9,blue,16),M(T(Lang.Get("图片识题"),13,blue,true),5)),()=>PhotoQuestion(field),light,10,6));
+
                 if(Learning.MathSubject(data.Grade,subject))helpers.Children.Add(M(Btn(T(Lang.Get("公式与作图"),13,blue,true),MathBoard,light,10,6),7));
             }
             helpers.Children.Add(M(T(Lang.Get("Enter 发送  ·  Shift + Enter 换行"),12,muted),8));

@@ -14,7 +14,7 @@ using System.Xml;
 static class ExamSources {
     internal sealed class Source {
         internal string Title,Body,Url;
-        internal bool Provided,Full;
+        internal bool Provided;
     }
     internal static bool Allowed(string url){
         if(string.IsNullOrWhiteSpace(url)||url.Length>2048||url.Contains("\\")||url.Any(char.IsControl)||
@@ -31,7 +31,7 @@ static class ExamSources {
         return b[0]>0&&b[0]<224&&b[0]!=10&&b[0]!=127&&!(b[0]==169&&b[1]==254)&&!(b[0]==172&&b[1]>=16&&b[1]<=31)&&
             !(b[0]==192&&(b[1]==168||b[1]==0))&&!(b[0]==100&&b[1]>=64&&b[1]<=127)&&!(b[0]==198&&(b[1]==18||b[1]==19));
     }
-    static async Task<(string url,string text)> Read(HttpClient http,string url,bool pdf,CancellationToken ct){
+    internal static async Task<(string url,string text)> Read(HttpClient http,string url,bool pdf,CancellationToken ct){
         for(int i=0;i<4;i++){
             if(!Allowed(url))throw new InvalidDataException();
             var uri=new Uri(url);
@@ -74,7 +74,7 @@ static class ExamSources {
         }
         throw new InvalidDataException();
     }
-    static string Plain(string html){
+    internal static string Plain(string html){
         var noScripts=Regex.Replace(html??"",@"(?is)<(script|style|nav|footer|noscript)\b[^>]*>.*?</\1\s*>"," ",RegexOptions.None,TimeSpan.FromSeconds(1));
         return Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(noScripts,@"<[^>]{1,4000}>"," ",RegexOptions.None,TimeSpan.FromSeconds(1))),@"\s+"," ").Trim();
     }
@@ -102,12 +102,12 @@ static class ExamSources {
             .OrderByDescending(s=>words.Count(w=>s.part.IndexOf(w,StringComparison.OrdinalIgnoreCase)>=0)).Take(4).OrderBy(s=>s.index);
         return string.Join("\n…\n",sections.Select(s=>s.part));
     }
-    internal static async Task<List<Source>> Search(CustomExam x,string area,CancellationToken ct){
+    internal static async Task<List<Source>> Search(CustomExam x,string area,CancellationToken ct,string query){
         var results=new List<Source>();
         using(var http=new HttpClient(new HttpClientHandler{UseCookies=false,AllowAutoRedirect=false,AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate})){
             http.DefaultRequestHeaders.UserAgent.ParseAdd("deepseek-study/1.0");
             var candidates=CustomExam.Lines(x.Links).Select(url=>new Source{Url=url,Title=new Uri(url).Host,Provided=true}).ToList();
-            string query=x.Name+(area==""||area==x.Name?"":" "+area)+" 考试大纲 公开样题 题库";
+
             try{
                 using(var stop=CancellationTokenSource.CreateLinkedTokenSource(ct)){
                     stop.CancelAfter(12000);
@@ -115,29 +115,7 @@ static class ExamSources {
                     candidates.AddRange(Parse(page.text,x,area).Take(5));
                 }
             }catch(Exception){ct.ThrowIfCancellationRequested();}
-            int fetched=0;
-            foreach(var page in candidates.GroupBy(p=>p.Url).Select(g=>g.First())){
-                ct.ThrowIfCancellationRequested();
-                if(page.Provided||fetched++<2){
-                    try{
-                        using(var stop=CancellationTokenSource.CreateLinkedTokenSource(ct)){
-                            stop.CancelAfter(page.Provided?35000:9000);
-                            (string url,string text) r;
-                            try{r=await Read(http,page.Url,page.Provided,stop.Token);}
-                            catch(HttpRequestException) when(page.Provided&&!stop.IsCancellationRequested){
-                                r=await Read(http,page.Url,true,stop.Token);
-                            }
-                            string text=page.Provided&&r.text.StartsWith("<")==false&&!r.text.Contains("<html")?r.text:Plain(r.text);
-                            if(Notice(text)){page.Body="";continue;}
-                            if(text.Length>=80){
-                                page.Full=true;if(!page.Provided)page.Url=r.url;
-                                page.Body=Excerpt(text,area+" "+x.Scope);
-                            }
-                        }
-                    }catch(Exception){ct.ThrowIfCancellationRequested();}
-                }
-                if(!string.IsNullOrWhiteSpace(page.Body)&&page.Body.Length>=35&&!Notice(page.Body)&&!results.Any(source=>source.Body==page.Body||source.Url==page.Url))results.Add(page);
-            }
+            results.AddRange(candidates.GroupBy(p=>p.Url).Select(g=>g.First()));
         }
         ct.ThrowIfCancellationRequested();return results;
     }

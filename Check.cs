@@ -108,22 +108,6 @@ class Check{
                     text=@"{""keep"":[0],""retire"":[]}";
                 }else if(first.Contains("合并学习进度")){
                     text=invalid?"{}":summary;
-                }else if(first.Contains("命题教师")){
-                    bool diag=first.Contains("摸底");
-                    bool project=first.Contains("IELTS");
-                    var subjects=project?(diag?Learning.Subjects(13):new[]{"阅读理解"}):diag?new[]{"语文","数学","英语"}:new[]{"数学"};
-                    int start=last.Contains("测试题")?(project?6:11):1;
-                    int length=project?(diag?9:7):diag?12:10;
-                    var items=Enumerable.Range(start,length).Select(i=>new QuizItem{q="测试题 "+i+"，请选择对应答案。",subject=subjects[(i-1)%subjects.Length],options=new[]{"一","二","三","四"},topic="考点"+i,answer="A",why="第一项符合题意。"}).ToArray();
-                    if(project){
-                        items[0].type="多选";items[0].answer="CA";
-                        items[1].type="判断";items[1].options=new[]{"正确","错误"};
-                        for(int i=2;i<=5;i++){
-                            items[i].type=new[]{"填空","简答","翻译","写作"}[i-2];
-                            items[i].q="测试题 "+(i+1)+"，请填写"+items[i].type+"答案。";items[i].answer="参考译文";items[i].options=Array.Empty<string>();
-                        }
-                    }
-                    text=json.Serialize(new{total=project?length:diag?12:20,items});
                 }else if(first.Contains("分析测评")){
                     text=json.Serialize(new{marks=Enumerable.Range(3,!invalid&&last.Contains("参考译文")?4:0).Select(k=>new{no=k,correct=k!=5,feedback="批改说明"+k}),summary="本次测试结果",plans=Enumerable.Range(1,last.Contains("口语情境")?4:last.Contains("英语")?3:1).Select(i=>new{topic="练习"+i,goal="熟练理解",why="巩固基础",question="先来练习一题。" })});
                 }else if(first.Contains("整理刚结束")){
@@ -158,13 +142,13 @@ partial class Study{
         root.UpdateLayout();
         OK(Find<TextBlock>(root).Any(t=>t.Text=="https://github.com/celesteeverstar/deepseek-study") &&
            Find<TextBlock>(root).Any(t=>t.Text.Contains("3123074100@qq.com")), "Version panel has repository and feedback address");
-        for(int i=0;i<5;i++)Tap("版本 1.0.0");
+        for(int i=0;i<5;i++)Tap("版本 1.3.0");
         OK(Lab.Current==null&&data==real,"Five presses stay in settings");
-        Tap("版本 1.0.0");Check.Picture(root,"warning",1098,770);
+        Tap("版本 1.3.0");Check.Picture(root,"warning",1098,770);
         OK(page==5&&Lab.Current==null&&data==real&&!body.IsEnabled&&Find<TextBlock>(root).Any(t=>t.Text.Contains("可能产生费用")),"Sixth press warns before any change");
         Tap("取消");
         OK(page==5&&Lab.Current==null&&data==real&&versionPresses==0&&body.IsEnabled,"Cancel resets presses without entering lab");
-        for(int i=0;i<6;i++)Tap("版本 1.0.0");
+        for(int i=0;i<6;i++)Tap("版本 1.3.0");
         Tap("确认进入");Check.Picture(root,"dev",1098,900);
         OK(page==14&&Lab.Current!=null&&data!=real&&data.Api()==Lab.Current.Dummy&&Store.Names().Single()==data.Owner,"Confirmation opens isolated lab");
         Lab.Current.Delay=0;Tap("填入测试样例");
@@ -227,9 +211,9 @@ partial class Study{
         OK(Find<TextBlock>(body).Any(t=>t.Text.Contains("api.deepseek.com"))&&Find<PasswordBox>(body).Count()==1,"Legacy library profile defaults to cloud API settings");
         data.Pref.Dark=true;Draw();Check.Picture(root,"settings-night",900,625);
         data.Pref.Dark=false;Draw();
-        Tap("个人记忆");OK(page==8,"Personal memory opens from settings");
+        Tap("数据与维护");Tap("个人记忆");OK(page==8,"Personal memory opens from settings");
         Tap("返回设置");OK(page==5,"Personal memory returns to settings");
-        Tap("随便聊聊");Check.Picture(root,"chat-disconnected",1098,720);
+        Tap("自由对话");Check.Picture(root,"chat-disconnected",1098,720);
         OK(page==7&&current.Social()&&!Find<TextBlock>(root).Any(t=>t.Text=="个人记忆"),"No model still opens chat without memory shortcut");
         var draftField=Find<TextBox>(body).First(t=>!t.IsReadOnly);
         draftField.Text="未发送的聊天草稿";Send(draftField.Text);
@@ -254,6 +238,130 @@ partial class Study{
         Tap("退出调试");Check.Picture(root,"dev-settings",1098,800);
         OK(data==real&&page==5&&Lab.Current==null&&Store.Names().SequenceEqual(names)&&disk.SequenceEqual(File.ReadAllBytes(Store.FilePath))&&requests==Check.requests.Count,"Original users, stored bytes and request count unchanged");
     }
+void CheckWords(){
+        void OK(bool value,string label){if(!value)throw new Exception(label);Console.WriteLine("OK "+label);}
+        void Hit(string text){
+            root.UpdateLayout();
+            var b=Find<Button>(body).First(x=>Find<TextBlock>(x).Any(t=>t.Text==text));
+            OK(b.IsEnabled,"Word action "+text);
+            b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        var original=data;
+        try{
+            var d=Lab.NewUser(false,5);d.Owner="词汇测试";d.Diagnosed=true;data=d;
+            var p=WordPlan.Get(d,false);p.Auto=false;p.Listen=0;
+            Go(15);Check.Picture(root,"word-home",1098,770);
+            OK(page==15&&p.Today(p.Active(data)).Count==20,"Word navigation and daily limit");
+            Hit("开始学习");Check.Picture(root,"word-copy");
+            var field=Find<TextBox>(body).Single(x=>(string)x.Tag=="word-answer");
+            var r=p.Round;
+            string target=r.Word.Text;
+            field.Text="S";field.Text="Sundy";field.Text="Sunday";field.Text="Sundy";
+            Check.Picture(root,"word-draft");
+            OK(!r.Checked&&r.Scored==0&&!p.History.Any()&&field.Text=="Sundy"&&!Find<TextBlock>(body).Any(t=>t.Text==Lang.Get("再练一次")),"Typing, correction and full match never grade before confirmation");
+            OK(!WordKey(System.Windows.Input.Key.Return,true,false,false,false,true,"かな")&&!WordKey(System.Windows.Input.Key.Return,false,true,false,false,false,"Sunday")&&WordKey(System.Windows.Input.Key.Return,false,false,false,false,false,"Sunday"),"IME composition and held Enter do not submit");
+            OK(!WordKey(System.Windows.Input.Key.Space,false,false,false,false,false,"Sunday")&&WordKey(System.Windows.Input.Key.Space,false,false,false,true,false,"Sunday")&&!WordKey(System.Windows.Input.Key.Space,false,false,false,true,false,"look up")&&!WordKey(System.Windows.Input.Key.Space,false,false,false,true,true,"きょう"),"Optional space shortcut respects phrases and Japanese conversion");
+            Hit("确认");Check.Picture(root,"word-result");
+            OK(target=="Sunday"&&r.Checked&&!r.Correct&&r.Missed.Count==1&&!r.Submit(p,"Sunday")&&p.State(r.Word).Copies==1&&p.State(r.Word).Tries==0,"Button grades once and queues one correction");
+            OK(WordDiff("Sundy","Sunday",false).Single(x=>!x.match).text=="□"&&WordDiff("Sunnday","Sunday",false).Any(x=>x.text=="[n]"),"Post-submit insertion and deletion alignment");
+            Hit("下一题");root.UpdateLayout();
+            OK(!r.Checked&&r.Pos==1&&Find<TextBox>(body).Single().Text=="","Next restores empty neutral editor");
+            using(var hwnd=new System.Windows.Interop.HwndSource(new System.Windows.Interop.HwndSourceParameters("Word keys"){WindowStyle=0,Width=1,Height=1})){
+                void Press(TextBox box,System.Windows.Input.Key key){
+                    box.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,hwnd,Environment.TickCount,key){
+                        RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent,Source=box});
+                }
+                var second=Find<TextBox>(body).Single();
+                second.Text=r.Word.Text;
+                Press(second,System.Windows.Input.Key.Space);
+                OK(!r.Checked,"Space disabled by default in typing field");
+                Press(second,System.Windows.Input.Key.Return);
+                OK(r.Checked&&r.Correct&&r.Pos==1,"Routed Enter key confirms once");
+                Hit("下一题");root.UpdateLayout();var third=Find<TextBox>(body).Single();
+                p.Space=true;third.Text=r.Word.Text;
+                Press(third,System.Windows.Input.Key.Space);
+                OK(r.Checked&&r.Correct&&r.Pos==2,"Opt-in space checks single word");
+                p.Space=false;
+            }
+            OK(WordPlan.WeakContext(d,5,"英语").Contains("sunday")&&WordPlan.WeakContext(d,5,"数学")==""&&WordPlan.WeakContext(d,6,"英语")=="","Weak vocabulary reaches matching lessons only");
+            var reload=new JavaScriptSerializer().Deserialize<Data>(new JavaScriptSerializer().Serialize(d));
+            OK(WordPlan.Get(reload,false).Round.Pos==2&&WordPlan.Get(reload,false).History.Count==3,"Profile round-trip resumes in correct phase");
+            OK(WordRound.Match(" sunday ","Sunday",false,false)&&!WordRound.Match("sunday","Sunday",false,true),"Optional case checking");
+            var k=WordPlan.Get(d,true);k.Auto=false;k.Listen=0;
+            d.JapaneseWords=true;
+            var school=k.Active(d).Items[0];
+            StartWords(k,new[]{school},"默写");Check.Picture(root,"word-ja",900,610);
+            var japanese=Find<TextBox>(body).Single();japanese.Text="gakkou";Check.Picture(root,"word-ja-draft",900,610);
+            OK(k.History.Count==0&&!k.Round.Checked&&Find<TextBlock>(body).Any(t=>t.Text=="がっこう"),"Neutral kana conversion before confirmation");
+            Hit("确认");Check.Picture(root,"word-ja-result",900,640);
+            OK(k.Round.Correct&&k.State(school).Tries==1&&p.History.Count==3,"Separate Japanese and English progress");
+            Hit("查看报告");Check.Picture(root,"word-report");
+            OK(k.Round.End,"Last item reaches summary");
+            OK(Kana.Convert("gakkou",true)=="がっこう"&&Kana.Convert("konnichiha",true)=="こんにちは"&&Kana.Convert("shin'you",true)=="しんよう"&&Kana.Convert("hon",true)=="ほん"&&Kana.Convert("ko-hi-",true)=="こーひー","Romaji covers sokuon, long vowels, n and digraphs");
+            OK(WordRound.Match("ガッコウ","がっこう",true,false)&&!WordRound.Match("gakou","がっこう",true,false)&&!WordRound.Match("obasan","おばあさん",true,false),"Kana scripts equivalent; long and doubled sounds remain distinct");
+            OK(WordSeeds.For(true).SelectMany(b=>b.Items).All(x=>Kana.Convert(Kana.Roman(x.Reading),true)==x.Reading),"All starter readings round trip");
+            var stage=WordRound.Start(k,k.Active(d).Items,"活用",false);
+            OK(stage.Word.Text=="食べる"&&stage.Submit(k,"tabete")&&stage.Correct,"Japanese te-form exercise");
+            var assist=WordRound.Start(p,new[]{p.Active(d).Items.Last()},"默写",false);
+            assist.Hint=true;assist.Submit(p,assist.Word.Text);
+            OK(assist.Right==0&&assist.Assisted==1&&assist.Steps.Count==2,"Hints never count as independent recall");
+            var plan=WordRound.Start(p,new[]{p.Active(d).Items.First()},"自由练习",false);
+            OK(plan.Steps.Count==2&&!plan.Submit(p," ")&&plan.Pos==0,"No speech fallback and no empty submissions");
+            var memory=new WordMemory();var now=Learning.BeijingNow();memory.Rate(3,now);double prior=memory.S;
+            memory.Rate(3,now.AddDays(3));double next=memory.S;memory.Rate(1,now.AddDays(8));
+            OK(prior>0&&next>prior&&memory.S<next&&memory.D>=1&&memory.D<=10,"FSRS recall increases interval and lapse reduces it");
+            var sample=WordImport.Parse(@"{""words"":[{""word"":""pen"",""trans"":[{""cn"":""笔""}],""sentences"":[{""c"":""A pen.""}]}],""wrongWords"":[""pen""]}",false);
+            OK(sample.Items.Single().Sample=="A pen."&&sample.Marks["pen"]=="weak","TypeWords JSON and wrong words preview");
+            var rows=WordImport.Parse("school,学校,\"A, B\"\nSchool,duplicate\nbad\n",false);
+            OK(rows.Items.Count==1&&rows.Skipped==2&&WordImport.Parse(WordImport.Export(rows.Items,false),false).Items[0].Sample=="A, B","CSV duplicate and quoted field round trip");
+            OK(WordImport.Parse(WordImport.Export(k.Active(d).Items,true),true).Items.Count==30,"Japanese CSV round trip");
+            OK(WordPlan.Get(new Data{Grade=5},false).History.Count==0,"Vocabulary profile isolation");
+            var tw=WordImport.Parse(@"{""word"":{""bookList"":[{""enName"":""wordCollect"",""words"":[""cancel""]},{""lastLearnIndex"":1,""words"":[{""word"":""cancel"",""trans"":[{""cn"":""取消""}],""card"":{""due"":""2026-12-01T00:00:00Z""}}]}]}}",false);
+            OK(tw.Items.Count==1&&tw.Marks["cancel"]=="star"&&tw.Learned.Contains("cancel")&&tw.Schedule["cancel"]=="2026-12-01 08:00","TypeWords book list, recognized progress and time zone");
+            var site=System.IO.Path.Combine(Store.Root,"fixture-site");
+            var catalog=Directory.CreateDirectory(System.IO.Path.Combine(site,"list")).FullName;
+            var dictionary=Directory.CreateDirectory(System.IO.Path.Combine(site,"dicts","en","word")).FullName;
+            var meta=@"{""url"":""test.json"",""version"":1,""enName"":""fixture"",""length"":2,""id"":7,""language"":""en"",""system"":false,""custom"":false,""words"":[],""lastLearnIndex"":1}";
+            File.WriteAllText(System.IO.Path.Combine(catalog,"word.json"),"["+meta+"]");
+            File.WriteAllText(System.IO.Path.Combine(dictionary,"test.json"),@"[{""word"":""fish"",""meaning"":""鱼""},{""word"":""bird"",""meaning"":""鸟""}]");
+            var compact=@"{""val"":{""setting"":{""word"":""skip"",""meaning"":""略""},""dict"":{""val"":{""word"":{""bookList"":[{""id"":""wordCollect"",""words"":[""bird""]},"+meta+"]}}}}}";
+            string Archive(string file,params string[] entries){
+                var path=System.IO.Path.Combine(site,file+".zip");
+                using(var zip=System.IO.Compression.ZipFile.Open(path,System.IO.Compression.ZipArchiveMode.Create))
+                    foreach(var entry in entries)using(var writer=new StreamWriter(zip.CreateEntry(entry).Open()))writer.Write(compact);
+                return path;
+            }
+            var parsed=WordImport.Parse(WordImport.Read(Archive("demo","mp3/unused.mp3","data.json")),false,site);
+            OK(parsed.Items.Count==2&&parsed.Learned.SetEquals(new[]{"fish"})&&parsed.Marks["bird"]=="star","TypeWords ZIP compact catalog, order, flags and progress");
+            var sandbox=new WordPlan();var deck=new WordBook{Name="fixture"};
+            WordImport.Merge(sandbox,deck,parsed,false);
+            OK(!sandbox.History.ContainsKey("fish")&&sandbox.History["bird"].Star,"TypeWords opt-out keeps flags without restoring position");
+            WordImport.Merge(sandbox,deck,parsed,true);
+            sandbox.History["fish"].Tries=3;
+            WordImport.Merge(sandbox,deck,parsed,true);
+            OK(sandbox.History["fish"].Tries==3&&deck.Items.Count==2&&sandbox.NewWords(deck).Single().Text=="bird","TypeWords repeat import preserves progress");
+            bool Rejected(Action operation){try{operation();return false;}catch(InvalidDataException){return true;}}
+            OK(Rejected(()=>WordImport.Parse(compact.Replace("test.json","../test.json"),false,site))&&
+               Rejected(()=>WordImport.Parse(compact.Replace(@"version"":1",@"version"":2"),false,site)),"TypeWords missing or mismatched catalog rejected");
+            OK(Rejected(()=>WordImport.Read(Archive("missing","../data.json")))&&Rejected(()=>WordImport.Read(Archive("dup","data.json","data.json"))),"TypeWords ZIP rejects missing or ambiguous root entry");
+            var quiz=WordRound.Start(k,new[]{school},"选词",false);
+            OK(quiz.Target(k)=="学校"&&quiz.Submit(k,"学校")&&quiz.Correct,"Kana to word choice");
+            var jgrade=Array.FindIndex(Learning.Grades,s1=>s1.Contains("JLPT"))+1;
+            d.Grade=jgrade;
+            WordPlan.Capture(d,new Lesson{Grade=jgrade,Subject="文字词汇"},"駅是什么意思",new[]{new Vocabulary{word="駅",zh="车站",kana="えき"},new Vocabulary{word="家",zh="家",kana="いえ"}});
+            var jp=WordPlan.Get(d,true);
+            OK(jgrade>12&&jp.Classroom.Items.Single().Text=="駅","JLPT classroom captures only quoted Japanese words");
+            jp.State(jp.Classroom.Items[0],true).Weak=true;
+            OK(WordPlan.WeakContext(d,jgrade,"阅读理解").Contains("駅"),"JLPT vocabulary context");
+            d.Grade=5;
+            var learn=WordRound.Start(p,new[]{new Lexeme{Text="cancel",Meaning="取消"}},"自由练习",true);
+            p.Round=learn;learn.Submit(p,"cancel");p.ReleaseUnfinished();
+            OK(p.State(learn.Word).Due!=""&&learn.Scored==0,"Copy only leaves an independent review due");
+            var previously=new JavaScriptSerializer().Deserialize<Data>("{\"Grade\":5}");
+            OK(WordPlan.Get(previously,false).Active(previously).Items.Count==30,"Pre-vocabulary profile loads starter words");
+        }finally{data=original;Go(14);}
+    }
+
     async Task CheckStudyUpdates(){
         void OK(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine("OK "+name);}
         var before=data;var oldDelay=Lab.Current.Delay;
@@ -263,6 +371,8 @@ partial class Study{
         child.Close();
         try{
             Lab.Current.Delay=1;
+            CheckWords();
+            await VerifyReviewAndFiles();
             var d=Lab.NewUser(false,5);d.Owner="专项验收";data=d;
             var c=new Lesson{Grade=5,Subject="数学",Mode=Ai.Modes[0],Target=1};
             Conversation.Commit(d,c,"开始",new Reply{Model="mock",Text="选 A 还是 B？\n[[META]]{\"task\":\"选A还是B?\",\"target\":1}"});
@@ -319,10 +429,10 @@ partial class Study{
             OK(data.Grade==x.Id&&Learning.SelectedProjects(data).Contains(x.Id),"Select a custom project without renumbering existing ones");
             EditDirection();Check.Picture(root,"custom-select");
             Go(6);Check.Picture(root,"custom-exam");
-            var paper1=new Paper{Grade=x.Id,Subject="基础",Size=10,Research="已确认的资料片段",Time=Store.Now()};
+            var paper1=new Paper{Grade=x.Id,Subject="基础",Size=10,Time=Store.Now()};
             var log=PromptBook.Enabled(d);
             await Exams.Generate(d,paper1,CancellationToken.None);
-            OK(paper1.Items.Count==10&&paper1.Items.All(i=>i.subject=="基础")&&log.Traces.Any(t=>t.Messages.Contains(x.Scope)&&t.Messages.Contains(paper1.Research)),"Custom scope and approved excerpt reach the exam request");
+            OK(paper1.Items.Count==10&&paper1.Items.All(i=>i.subject=="基础"),"Custom project lab supports offline test papers");
             d.Papers.Clear();d.Papers.Add(paper1);d.Chats.Clear();
             var path=Path.Combine(Store.Root,"focus-test.study");
             Store.Export(path,d);
@@ -333,6 +443,92 @@ partial class Study{
             Store.Write(before);Go(14);
         }
         OK(Learning.Custom(100042)==null,"Switching profiles removes custom project bindings");
+    }
+    async Task VerifyReviewAndFiles(){
+        void OK(bool pass,string label){if(!pass)throw new Exception(label);Console.WriteLine("OK "+label);}
+        var old=data;
+        var d=Lab.NewUser(false,5);data=d;
+        var now=Learning.BeijingNow();
+        var stable=new StudyCard{Question="稳定",Subject="数学",Grade=5};
+        var uneven=new StudyCard{Question="间隔",Subject="数学",Grade=5};
+        for(int i=0;i<8;i++){
+            stable.Rate(true,now.AddDays(i-14));
+            uneven.Rate(i!=2&&i!=4,now.AddDays(i-14));
+        }
+        OK(stable.Level==8&&!stable.Ready()&&uneven.Level==3&&uneven.Ready(),"Eight separate successes suppress weekly repeat, interrupted streak returns sooner");
+        uneven.Rate(false,now);uneven.Rate(true,now);
+        OK(uneven.Level==0&&uneven.Due==StudyCard.Day(now.AddDays(1)),"Correction straight after error preserves tomorrow's check");
+        var duplicate=new StudyCard{Grade=5,Subject="数学",Question="稳定",Time=StudyCard.Day(now.AddDays(-33))};
+        d.Cards.AddRange(new[]{stable,duplicate,uneven});
+        OK(new ReviewPlan(d,5).Due.Length==0,"Old duplicate cannot revive a mastered exam question");
+        stable.LastReviewed="";
+        stable.Level=4;stable.Due=StudyCard.Day(now.AddDays(14));
+        duplicate.Time=StudyCard.Day(now)+" 12:00";
+        OK(new ReviewPlan(d,5).Due.Single()==duplicate,"A legacy estimate cannot conceal today's new mistake");
+        stable.Rate(true,now.Date.AddHours(10));
+        OK(new ReviewPlan(d,5).Due.Length==0&&new ReviewPlan(d,5,"",now.AddDays(1)).Due.Contains(duplicate),"Repeated mistake after today's review waits until tomorrow");
+        stable.LastReviewed=StudyCard.Day(now.AddDays(-7))+" 10:00";
+        duplicate.Time=Store.Now();
+        OK(new ReviewPlan(d,5).Due.Single()==duplicate,"New error on an identical question reopens review");
+        d.Cards.Clear();
+        for(int i=0;i<500;i++)d.Cards.Add(new StudyCard{Grade=5,Subject="数学",Topic=i%2==0?"分数加法":"小数",Question="计算  "+(i+1)+" / 4 + 1 / 2",Time=Store.Now(),Solution="通分后相加",Level=i%6,Hits=i%6,Tries=i%6});
+        var hard=d.Cards.Last();hard.Tries=6;hard.Hits=1;hard.Level=0;
+        d.Cards.Add(new StudyCard{Grade=6,Subject="数学",Question="另一年级"});
+        var flagged=d.Cards[12];flagged.Topic="混合运算";
+        StudyFocus.Put(d,5,"数学","混合运算","易忘括号");
+        var plan=new ReviewPlan(d,5);
+        OK(plan.First()[1]==flagged,"Self-reported difficulty boosts a matching topic");
+        OK(plan.Due.Length==500&&plan.First().Length==8&&plan.First()[0]==hard&&plan.Due.Select(plan.Tier).Distinct().SequenceEqual(new[]{0,1,2}),"500 due, eight daily picks, repeated errors first, three ordered tiers");
+        reviewSection=0;reviewFilter="";Go(12);Check.Picture(root,"priority");
+        OK(Find<Button>(body).Count(b=>Find<TextBlock>(b).Any(t=>t.Text=="重做这题"))==8,"Only eight review cards rendered");
+        foreach(var item in plan.First())item.Rate(true,now);
+        var saved=new JavaScriptSerializer();
+        var reload=saved.Deserialize<List<StudyCard>>(saved.Serialize(d.Cards));
+        OK(new ReviewPlan(new Data{Cards=reload},5).Left==0,"Daily limit survives reopening persisted records");
+        var later=new ReviewPlan(d,5);
+        OK(later.First().Length==0&&later.Due.Length==492&&new ReviewPlan(d,5,"数学").First().Length==0,"No auto-refill after finishing, even after changing filter");
+        OK(new ReviewPlan(d,5,"",now.AddDays(1)).First().Length==8,"New calendar day unlocks daily picks");
+        Draw();Check.Picture(root,"priority-complete");
+        var optional=Find<Button>(body).First(b=>Find<TextBlock>(b).Any(t=>t.Text.StartsWith("间隔抽查")));
+        optional.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));root.UpdateLayout();
+        OK(extraReview.Length==8&&extraReview.All(id=>later.Tier(later.Due.Single(c=>c.Id==id))==2),"Optional batch contains chosen tier only");
+        foreach(var c in later.Due.Where(c=>extraReview.Contains(c.Id)))c.Rate(true,now);
+        Draw();root.UpdateLayout();
+        OK(!Find<TextBlock>(body).Any(t=>t.Text=="重做这题"),"Optional batch stops without forcing another");
+        ResetReview();reviewSection=1;Draw();root.UpdateLayout();
+        OK(Find<TextBlock>(body).Count(t=>t.Text=="重做这题")==16,"Wrong answer archive paginated");
+        reviewSection=0;
+        string path=Path.Combine(Store.Root,"题目.docx");
+        using(var zip=System.IO.Compression.ZipFile.Open(path,System.IO.Compression.ZipArchiveMode.Create)){
+            using(var writer=new StreamWriter(zip.CreateEntry("word/document.xml").Open()))writer.Write("<document><p><r><t>1. 计算 </t><t>2+3</t></r></p><p><t>2. 计算 3+4</t></p></document>");
+        }
+        string content=Worksheet.Document(path,CancellationToken.None);
+        OK(content.Contains("1. 计算 2+3")&&content.Contains("\n2. 计算 3+4"),"DOCX paragraph and fragmented text extraction");
+        path=Path.Combine(Store.Root,"试题.txt");File.WriteAllText(path,"例题中文",Encoding.GetEncoding(936));
+        OK(Worksheet.Document(path,CancellationToken.None)=="例题中文","Legacy Chinese TXT decoding");
+        string longSample=new string('A',12001);bool refused=false;
+        try{Worksheet.Portion(longSample,null);}catch(InvalidOperationException){refused=true;}
+        OK(refused&&Worksheet.Portion(longSample,"第二题")=="第二题","No silent truncation, allow explicit excerpt");
+        var messages=Worksheet.Prompt(5,Worksheet.Portion("保密字段 2+3","2+3"),"用小学方法");
+        OK(!messages.Last().content.Contains("保密")&&messages.Last().content.Contains("2+3")&&messages[0].content.Contains("缺图"),"Only selected excerpt in teaching request");
+        var sheet=new Sheet{Cancel=new Button()};FillWorksheet(sheet,Field("",3000));
+        sheet.Content.Background=Brushes.White;Check.Picture(sheet.Content,"worksheet",705,575);
+        var fields=Find<TextBox>(sheet.Content).ToArray();
+        fields[0].Text=content;fields[0].Select(0,5);
+        var explain=Find<Button>(sheet.Content).First(b=>Find<TextBlock>(b).Any(t=>t.Text=="发送并讲解"));
+        explain.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        for(int i=0;i<200&&sheet.Job!=null;i++)await Task.Delay(10);
+        OK(Find<TextBox>(sheet.Content).Any(x=>x.Text.Contains("模拟讲题"))&&d.Cards.Count==501,"Worksheet explanation without grading");
+        fields.Last().Text="为什么？";
+        Find<Button>(sheet.Content).First(b=>Find<TextBlock>(b).Any(t=>t.Text=="继续追问")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        for(int i=0;i<200&&sheet.Job!=null;i++)await Task.Delay(10);
+        OK(Find<TextBox>(sheet.Content).Count(x=>x.IsReadOnly)==2,"Worksheet follow-up succeeds");
+        fields[0].Text="换题";
+        OK(!Find<TextBox>(sheet.Content).Any(x=>x.IsReadOnly),"Changing material clears earlier answers");
+        fields[0].Text=content;fields[0].Select(0,5);
+        Find<Button>(sheet.Content).First(b=>Find<TextBlock>(b).Any(t=>t.Text=="只保留选中部分")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        OK(fields[0].Text==content.Substring(0,5),"Keep selection discards the rest of the document");
+        data=old;ResetReview();Go(14);
     }
     async Task CheckExtensions(){
         void Ok(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine("OK "+name);}
@@ -370,7 +566,7 @@ partial class Study{
         d.Papers.Add(paper);StudyCard.Sync(d);StudyCard.Sync(d);
         Ok(d.Cards.Count==1,"Wrong answers only, idempotent");
         var card=d.Cards[0];card.Rate(true);card.Rate(true);
-        Ok(card.Level==2&&!card.Ready()&&card.Due==Learning.BeijingNow().AddDays(3).ToString("yyyy-MM-dd"),"Spaced review after successes");
+        Ok(card.Level==1&&!card.Ready()&&card.Due==StudyCard.Day(Learning.BeijingNow().AddDays(1)),"Same-day retry is not a second independent success");
         card.Rate(false);Ok(card.Level==0&&card.Hits==2,"Mistake resets interval");
         d.Books.Add(new TextBook{Grade=5,Subject="数学",Edition="测试版",Title="五年级数学",Pages=new[]{"分数加法","面积计算方法"},Enabled=true});
         Ok(TextBook.Context(d,"数学","面积").Contains("面积计算方法")&&TextBook.Context(d,"语文","面积")=="","Book page, match, subject isolation");
@@ -404,12 +600,67 @@ partial class Study{
         var export=Path.Combine(Store.Root,"roundtrip.study");
         Store.Export(export,data);var restored=StudyPack.Read(export);
         Ok(restored.Cards.Count==2&&restored.Readings.Single().Score==80&&File.ReadAllText(export).IndexOf("usage",StringComparison.OrdinalIgnoreCase)<0,"Review and reading history portable without billing data");
+        var source=Bank.Read("这道题的正确选项是哪个？,甲,乙,丙,丁,B,第二项,示例","导入样本",5,"数学");
+        Ok(source.Count==1&&source.Questions[0].answer=="B","CSV bank reads source key");
+        var decimals=Bank.Read("1.5 + 2 = ?,3,3.5,4,4.5,B,加法,运算,单选题\n2.5 + 2 = ?,3,3.5,4,4.5,D\n1.5 + 2 = ?,0,3.5,4,5,B\n3、1.5 + 2 = ?,4,3.5,4.5,3,B","小数",5,"数学");
+        var unique=new Data{Grade=5};unique.Resources.Add(decimals);
+        var decimalPaper=new Paper{Grade=5,Size=3,Subject="数学"};
+        Bank.Fill(unique,decimalPaper);
+        Ok(decimals.Count==3&&decimalPaper.Items.Count==3,"Import and assembly preserve decimals and distinct options but deduplicate reordered choices");
+        Ok(Bank.Key(new QuizItem{q="a part"})!=Bank.Key(new QuizItem{q="apart"}),"Meaningful word breaks survive deduplication");
+        var sampleQ=source.Questions[0];sampleQ.Evidence="答案：B";
+        string raw=ResourceSpec.Json().Serialize(new[]{sampleQ});
+        var evidence="这道题的正确选项是哪个？ A.甲 B.乙 C.丙 D.丁 答案：B";
+        var parsed=Bank.Read(raw,"source",5,"数学","",true,evidence);
+        Ok(parsed.Count==1&&parsed.Questions.Single().Origin.Contains("source"),"Verbatim source and answer verified");
+        bool Reject(string input){try{Bank.Read(raw,"source",5,"数学","",true,input);return false;}catch(InvalidDataException){return true;}}
+        Ok(Reject(evidence.Replace("丁","戊"))&&Reject(evidence.Replace("答案：B","答案：C"))&&Reject(evidence.Replace("这道","另一道")),"Fabricated question, options and key rejected");
+        var staging=new Data{Grade=5};staging.Resources.Add(source);
+        var testPaper=new Paper{Grade=5,Size=5,Subject="数学"};
+        bool fewer=false;try{Bank.Fill(staging,testPaper);}catch(InvalidDataException){fewer=true;}
+        Ok(fewer&&testPaper.Items.Count==0,"No automatic padding on fixed-size test");
+        testPaper.Adaptive=true;Bank.Fill(staging,testPaper);testPaper.Items[0].Pick=1;
+        Ok(testPaper.Size==1&&sampleQ.Blank()&&testPaper.Right()==1,"Bank originals never store learner answers");
+        var balanced=new Data{Grade=12};
+        var drill=new StudyResource{Id="m",Name="模拟导入",Subject="数学",Grade=12};
+        foreach(int i in Enumerable.Range(1,32)){
+            var item=Bank.Copy(sampleQ);item.subject="数学";item.topic=i<22?"导数":"数列";item.q=item.topic+"例题"+i;drill.Questions.Add(item);
+        }
+        balanced.Resources.Add(drill);
+        StudyFocus.Put(balanced,12,"数学","导数","",false);
+        var testBalanced=new Paper{Grade=12,Subject="数学",Size=10};
+        Bank.Fill(balanced,testBalanced);
+        Ok(testBalanced.Items.Count(x=>x.Targeted)==3&&testBalanced.Items.Where(x=>x.Targeted).All(x=>x.topic=="导数"),"Balanced weak-point quota uses matched source questions");
+        var testNeutral=new Paper{Grade=12,Subject="数学",Size=10,Policy="标准测验"};
+        Bank.Fill(balanced,testNeutral);
+        Ok(testNeutral.Items.All(x=>!x.Targeted)&&drill.Questions.All(x=>!x.Targeted),"Standard test excludes personalized weighting");
+        Ok(ResourceSpec.LatestEdition("| 2027 | 国考 | [[04-数量关系/2027年国家公务员录用考试《行测》题（副省级网友回忆版）|x]]",2027)==2027,"New edition discovered from public index");
+        Ok(ResourceSpec.Compatible(drill,drill)&&!ResourceSpec.Compatible(drill,new StudyResource{Id="m",Grade=12,Subject="数学"}),"Incomplete updates preserve existing data");
         Go(12);reviewSection=1;Draw();Check.Picture(root,"review");
         reviewSection=2;Draw();Check.Picture(root,"analysis");
         reviewSection=3;Draw();Check.Picture(root,"words");
-        Go(13);Check.Picture(root,"tools");
+        Go(13);Check.Picture(root,"resources");
+        resourcePage=1;Draw();Check.Picture(root,"catalog-en");
+        Go(5);Check.Picture(root,"settings-main");settingsPage=2;Draw();Check.Picture(root,"settings-download");
+        settingsPage=0;resourcePage=0;
         data.Pref.Dark=true;Go(13);Check.Picture(root,"night");
         data.Pref.Dark=false;Go(0);
+    }
+    void SeedBank(string[] subjects,int count,bool mixed=false){
+        data.Resources.Clear();
+        for(int i=0;i<count;i++){
+            var a=subjects[i%subjects.Length];
+            var pack=data.Resources.FirstOrDefault(x=>x.Subject==a);
+            if(pack==null){
+                pack=new StudyResource{Grade=data.Grade,Subject=a,Id="fixture"+a,Name="测评样本",Source="fixture"};
+                data.Resources.Add(pack);
+            }
+            var q=new QuizItem{subject=a,q="已导入测试题 "+(i+1),options=new[]{"一","二","三","四"},topic="考点"+i,answer="A",why="第一项符合题意。",Origin="本机测试"};
+            if(mixed&&i==0){q.type="多选";q.answer="AC";}
+            if(mixed&&i==1){q.type="判断";q.options=new[]{"正确","错误"};}
+            if(mixed&&i>=2&&i<=5){q.type=new[]{"填空","简答","翻译","写作"}[i-2];q.answer="参考译文";q.options=Array.Empty<string>();}
+            pack.Questions.Add(q);
+        }
     }
     static IEnumerable<T> Find<T>(DependencyObject x) where T:DependencyObject {
         if(x is T t)yield return t;
@@ -449,6 +700,8 @@ partial class Study{
                 Require(Has(login[index])&&Has(Lang.Names[index]),"profile entry "+id);
                 data=test;Page(0,"home");
                 Require(Has(homes[index])&&Has(titles[index])&&Has("数学")&&Has(Lang.Get("英语")),"home and unmodified nickname "+id);
+                Page(15,"vocabulary",990);
+                Require(Has(new[]{"词汇训练","詞彙訓練","Vocabulary","語彙練習"}[index])&&Has(Lang.Get("练习设置")),"vocabulary page "+id);
                 Page(5,"settings");
                 var labelsToCheck=new[]{"核对本段作答","标记不熟","发送追问","自建项目","今日安排","追问选中内容"};
                 var localized=new[]{labelsToCheck,
@@ -521,8 +774,9 @@ partial class Study{
         Expect(data.BaseGrade==5&&data.BaseYear==2026&&Learning.GradeAt(data,new DateTime(2027,8,31))==5&&Learning.GradeAt(data,new DateTime(2027,9,1))==6&&Learning.GradeAt(data,new DateTime(2031,9,1))==10&&Learning.GradeAt(data,new DateTime(2035,9,1))==12,"Grade progression");
         Click("设置密钥");Expect(page==5,"Connection gate");
         Page(5,"settings");
+        Click("数据与维护");root.UpdateLayout();
         Expect(Find<TextBlock>(root).Any(t=>t.Text=="环境诊断与修复"),"Settings diagnostic action available before API setup");
-        await CheckLab();
+        Click("模型连接");root.UpdateLayout();await CheckLab();
         Check.CapturePrompts();
         Expect(!Find<TextBox>(body).Any()&&Find<PasswordBox>(body).Count()==1,"Only key and detection");
         Expect(Ai.Target(null,null,null).Model=="deepseek-flash","Default API");
@@ -539,7 +793,9 @@ partial class Study{
         Expect(ids.SequenceEqual(new[]{"mock-alt","mock-tutor"}),"Model picker reads key-specific model list");
         Expect(Ai.Local("http://127.0.0.1:11434/v1")&&!Ai.Local("https://api.deepseek.com"),"Local and cloud routes separate");
         Expect(Check.requests.Last().Contains("\"reasoning_effort\":\"low\""),"Low default");
-        Click("返回基础测评");Click("开始基础测评");await Wait();Check.Picture(root,"diagnostic");
+        Click("返回基础测评");Click("开始基础测评");await Wait();
+        Expect(paper==null&&data.Papers.Count==0&&paperError!="","Missing bank cannot trigger generation");
+        SeedBank(new[]{"数学","语文","英语"},12);Click("开始基础测评");await Wait();Check.Picture(root,"diagnostic");
         Expect(paper.Items.Count==12&&paper.Answered()==0,"Initial diagnostic");
         bool emptyBlocked=false;try{await Exams.Grade(data,paper,CancellationToken.None);}catch(InvalidOperationException){emptyBlocked=true;}
         Expect(emptyBlocked&&!data.Diagnosed,"No empty submission");
@@ -553,7 +809,7 @@ partial class Study{
         Check.Picture(root,"diagnosed");Page(0,"home");
         data=Store.Read();Go(0);Expect(page==0&&data.Diagnosed&&data.Papers.Count==1,"No repeated onboarding after reload");
         if(Art.HasArt){Click("换插图");Check.Picture(root,"gallery",1098,780);ChooseImage(11);Check.Picture(root,"extra");Expect(Store.Read().HeroPose==11,"Picture choice persisted");ChooseImage(2);}
-        examLength=20;Page(6,"exam");Click("生成试卷");await Wait();Expect(paper.Items.Count==20&&paper.Answered()==0,"Subject exam 20 questions");
+        SeedBank(new[]{"数学"},20);examLength=20;Page(6,"exam");Click("开始考试");await Wait();Expect(paper.Items.Count==20&&paper.Answered()==0,"Subject exam 20 questions");
         var reversed=new QuizItem{type="判断题",answer="正确",options=new[]{"错误","正确"}};
         reversed.Prepare();Expect(reversed.answer=="B"&&reversed.Valid(),"Reversed true/false options");
         Check.Picture(root,"exam-note",1098,860);
@@ -689,8 +945,8 @@ partial class Study{
         Click("下一步");Click("确认项目");
         Expect(data.BaseGrade==13&&Learning.GradeAt(data,new DateTime(2032,9,1))==13,"IELTS does not promote");
         Expect(Store.Read().Projects.SequenceEqual(new[]{Learning.HigherMath,13}),"Initial project selection persists multiple targets");
-        Click("开始基础测评");await Wait();
-        Expect(paper.Size==9&&paper.Items.Count==9&&paper.Areas().Length==4,"AI decides diagnostic length");
+        SeedBank(Learning.Subjects(13),9,true);Click("开始基础测评");await Wait();
+        Expect(paper.Size==9&&paper.Items.Count==9&&paper.Areas().Length==4,"Bank coverage sets diagnostic length");
         Check.Picture(root,"mixed");
         var fields=Find<TextBox>(body).Where(t=>!Equals(t.Tag,"quiz-note")).ToArray();
         fields[0].Text="   ";Expect(paper.Answered()==0&&paper.Items[2].Blank(),"Whitespace does not count");
@@ -705,8 +961,8 @@ partial class Study{
         ProcessPaper(true);await Wait();Page(0,"ielts");
         Expect(data.Diagnosed&&data.Plans().Count()==4&&data.Papers[0].Right()==8&&data.Papers[0].Items[4].Feedback=="批改说明5","Written grading, score, and project plans");
         Store.Export(bundle,data);Expect(StudyPack.Read(bundle).Papers.Single().Right()==8,"Portable mixed paper round trip");
-        Go(6);examLength=0;Draw();int examCalls=Check.requests.Count;Click("生成试卷");await Wait();
-        Expect(paper.Size==7&&paper.Items.Count==7&&paper.Subject=="阅读理解"&&Check.requests.Count==examCalls+1,"AI chooses 7 questions with one call");
+        SeedBank(new[]{"阅读理解"},7);Go(6);examLength=0;Draw();int examCalls=Check.requests.Count;Click("开始考试");await Wait();
+        Expect(paper.Size==7&&paper.Items.Count==7&&paper.Subject=="阅读理解"&&Check.requests.Count==examCalls,"Bank uses seven existing questions without model calls");
         Go(1);Send("给我五道题");await Wait();
         Expect(current.Target==5&&Check.requests.Last().Contains("明明")&&!Check.requests.Last().Contains("晴晴"),"Adaptive lesson and isolated identity");
         for(int k=0;k<3;k++){Send("我的答案是B");await Wait();}
@@ -735,7 +991,7 @@ partial class Study{
         Expect(Learning.Scope(data.Grade).Contains("6.5 分")&&data.Grade==Learning.GradeAt(data,new DateTime(2032,10,1)),"IELTS band is passed to the model");
         EditDirection();Click("日语能力 JLPT");Click("JLPT N3");Click("下一步");Click("确认项目");
         Expect(Learning.Grades[data.Grade-1]=="JLPT N3"&&Learning.Subjects(data.Grade).Contains("语法"),"Tiered project switches modules");
-        Expect(Learning.Groups.SelectMany(g=>g.Ids).Distinct().Count()==Learning.Grades.Length-12&&Learning.Groups.SelectMany(g=>g.Ids).All(g=>Learning.Subjects(g).Length==4),"Every project tier has a full module list");
+        Expect(Learning.Groups.SelectMany(g=>g.Ids).Distinct().Count()==Learning.Grades.Length-12&&Learning.Groups.SelectMany(g=>g.Ids).All(g=>Learning.Subjects(g).Length>=4),"Every project tier has a full module list");
         EditDirection();Click("高等数学");Check.Picture(root,"advanced",1098,785);Click("下一步");Click("确认项目");
         Expect(data.Grade==Learning.HigherMath&&Learning.GradeAt(data,new DateTime(2034,9,1))==data.Grade&&data.Diagnosed,"Higher math is a stable specialization");
         var savedProjects=Store.Read().Projects.ToArray();
@@ -853,8 +1109,8 @@ partial class Study{
         Expect(missing.Contains("voice.py")&&missing.Contains("Python 3.12")&&missing.Contains("ONNX Runtime"),"Actionable missing component list");
         Expect(!SpeechPackages.Missing(missingDir,new VoiceConfig(),true,false,false).Contains(Lang.Get("朗读模型或音色")),"IPA works without TTS weights");
         Expect(StudyUpdates.Latest("[{\"tag_name\":\"v1.0.0-beta.2\"},{\"tag_name\":\"v1.0.0-beta.3\"}]")==null,"No update for same or older beta");
-        Expect(StudyUpdates.Latest("[{\"tag_name\":\"v1.0.0-beta.10\"},{\"tag_name\":\"v1.0.0-beta.4\"},{\"tag_name\":\"v9.0.0\",\"draft\":true}]")=="v1.0.0-beta.10","Numeric beta order and draft filtering");
-        Expect(StudyUpdates.Latest("[{\"tag_name\":\"v1.0.0\"},{\"tag_name\":\"v1.0.0-beta.10\"},{\"tag_name\":\"v3.0.0/evil\"}]")=="v1.0.0","Stable beats beta, ignore malformed tags");
+        Expect(StudyUpdates.Latest("[{\"tag_name\":\"v1.3.0-beta.10\"},{\"tag_name\":\"v1.0.0-beta.4\"},{\"tag_name\":\"v9.0.0\",\"draft\":true}]")=="v1.3.0-beta.10","Numeric beta order and draft filtering");
+        Expect(StudyUpdates.Latest("[{\"tag_name\":\"v1.3.0\"},{\"tag_name\":\"v1.3.0-beta.10\"},{\"tag_name\":\"v3.0.0/evil\"}]")=="v1.3.0","Stable beats beta, ignore malformed tags");
         Expect(Store.UpdateDay()=="","No automatic release requests by default");
         Store.UpdateDay("enabled");Expect(Store.UpdateDay()=="enabled","Opt-in update setting round trip");Store.UpdateDay("");
         var localProfile=new Profile{Name="本地",Url="http://127.0.0.1:11434/v1",Model="local-test"};
@@ -862,6 +1118,8 @@ partial class Study{
         CommitEndpoint(cloudProfile,"cloud-test");CommitEndpoint(localProfile,"local-test");
         Expect(data.Api().Key==""&&data.OtherEndpoint==cloudProfile&&Store.Read().OtherEndpoint.Key=="test-key","Cloud credential retained separately from local endpoint");
         if(SpeechPackages.Missing(SpeechPackages.Root,new VoiceConfig()).Length==0){
+            var ja=await SpeechEngine.Local(data.Voice,"がっこう",null,CancellationToken.None,japanese:true);
+            Expect(Convert.FromBase64String(ja.audio).Length>4000,"Offline Japanese word synthesis");
             var spoken=await SpeechEngine.Local(data.Voice,"Good morning. I like reading books.",null,CancellationToken.None);
             var british=await SpeechEngine.Local(new VoiceConfig{Voice="bf_emma"},"Go home.",null,CancellationToken.None,true);
             Expect(british.ipa.Contains("əʊ")&&british.words.Length==2,"British word and sentence IPA");
@@ -891,4 +1149,3 @@ partial class Study{
         Expect(data.Diagnosed&&data.Memories.Single().Text=="我喜欢登山"&&Store.Read().Owner=="小禾"&&Directory.GetFiles(Store.Root,"study-before-login-*.dat").Length==1,"Legacy archive migrated with backup");
     }
 }
-

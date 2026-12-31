@@ -35,7 +35,7 @@ static partial class Learning {
         new[]{"听力文本","阅读理解","写作表达","汉译英"},
         new[]{"听力文本","阅读理解","写作表达","汉译英"},
         new[]{"完形填空","阅读理解","英译汉","写作表达"},
-        new[]{"言语理解","数量关系","判断推理","资料分析"},
+        new[]{"言语理解","数量关系","判断推理","资料分析","常识判断","政治理论","综合练习"},
         new[]{"公共基础","语法基础","程序阅读","算法设计"},
         new[]{"职业理念","教育法规","职业道德","文化素养"}
     };
@@ -85,8 +85,9 @@ static partial class Learning {
                 task=c.Turns[c.ConfirmedTurn-1].content,answer=c.Turns[c.ConfirmedTurn].content});
         var references="";
         if(!c.Social()){
+            system+="\n安排复习时只选一个关键薄弱点，一次一题。各科合计每天先复习至多8项，其余加练自选。不要求清空积压，不自行断言剩余题量。";
             references=Study.LevelHint(d,c.Subject)+TextBook.Context(d,c.Subject,question);
-            system+=references+StudyFocus.Context(d,c)+DailyGoal.Get(d,c.Subject).Context();
+            system+=references+StudyFocus.Context(d,c)+WordPlan.WeakContext(d,c.Grade,c.Subject)+DailyGoal.Get(d,c.Subject).Context();
             if(MathSubject(c.Grade,c.Subject))system+=PromptBook.Text(d,"课堂 · 数学排版");
         }
         if(context!="")system+="\n相关记录："+context;

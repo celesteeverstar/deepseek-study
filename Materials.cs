@@ -100,39 +100,6 @@ partial class Study {
         }
         return pages;
     }
-    void PhotoQuestion(TextBox field){
-        Modal(Lang.Get("图片识题"),s=>{
-            var preview=new Image{MaxHeight=195,Stretch=System.Windows.Media.Stretch.Uniform};
-            var words=Area("",3000,150);
-            void Load(bool paste)=>s.Run(async ct=>{
-                byte[] bytes;
-                if(paste){
-                    var image=Clipboard.GetImage();if(image==null)throw new InvalidOperationException(Lang.Get("请先用 Win + Shift + S 截图。"));
-                    var encoder=new PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
-                    using(var ms=new MemoryStream()){encoder.Save(ms);bytes=ms.ToArray();}
-                }else{
-                    var pick=new OpenFileDialog{Filter=Lang.Get("图片或试卷照片|*.png;*.jpg;*.jpeg;*.bmp")};
-                    if(pick.ShowDialog(s.Window)!=true)return;
-                    if(new FileInfo(pick.FileName).Length>32000000)throw new InvalidOperationException(Lang.Get("请选择 32 MB 以内的图片。"));
-                    bytes=File.ReadAllBytes(pick.FileName);
-                }
-                var picture=new BitmapImage();
-                using(var ms=new MemoryStream(bytes)){
-                    picture.BeginInit();picture.CacheOption=BitmapCacheOption.OnLoad;picture.DecodePixelWidth=850;picture.StreamSource=ms;picture.EndInit();
-                }
-                preview.Source=picture;words.Clear();
-                var text=await Ocr(bytes);ct.ThrowIfCancellationRequested();words.Text=CutText(text,3000);
-                s.Note.Text=text==""?Lang.Get("未识别到文字，请换一张清晰图片。"):text.Length>3000?Lang.Get("已取前 3000 字，请核对。"):Lang.Get("图片仅在本机识别。请核对公式、题号和选项。");
-            });
-            s.Add(T(Lang.Get("选择照片或粘贴截图，校对后带入课堂。只在点发送后提交文字。"),14,muted),
-                Wrap(ActionBtn(Lang.Get("打开图片"),()=>Load(false)),ActionBtn(Lang.Get("粘贴截图"),()=>Load(true),false)),preview,words,
-                ActionBtn(Lang.Get("放入提问框"),()=>{
-                    if(words.Text.Trim()=="")return;
-                    var combined=(field.Text+"\n"+words.Text).Trim();if(combined.Length>3000){s.Note.Text=Lang.Get("请缩短内容，提问最多 3000 字。");return;}
-                    field.Text=combined;s.Close();
-                }));
-        },728);
-    }
     void Library(){
         Modal(Lang.Get("教材知识库"),s=>{
             string area=subject;

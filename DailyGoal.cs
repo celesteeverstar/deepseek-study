@@ -19,7 +19,8 @@ public class DailyGoal {
         " 分钟。围绕目标安排一个可完成的小步骤，从已验证的基础开始，按独立作答调整难度，结尾用新情境检验能否迁移。";
     internal string[] Topics(Data d){
         var manual=StudyFocus.For(d,Grade,Subject).Where(x=>!x.Paused).Select(x=>x.Name);
-        var due=d.Cards.Where(c=>c.Grade==Grade&&c.Subject==Subject&&c.Ready()).OrderBy(c=>c.Due)
+        StudyCard.Sync(d);
+        var due=new ReviewPlan(d,Grade,Subject).First()
             .Select(c=>c.Word?c.Question:!string.IsNullOrWhiteSpace(c.Topic)&&c.Topic!="课堂练习"?c.Topic:ReviewThread.Clip(c.Question,80));
         var last=Learning.Done(d,Subject).FirstOrDefault()?.Summary.next?.topic;
         return manual.Take(1).Concat(due.Take(1)).Concat(Learning.Notes(d,Subject).Where(n=>n.status!="已掌握").Select(n=>n.name))

@@ -13,7 +13,7 @@ using System.Windows.Threading;
 using static Art;
 
 public class Memo { public string Kind,Text,Time,Replaces="";public bool Temporary; }
-public class Vocabulary {public string word,zh,example,ipa;}
+public class Vocabulary {public string word,zh,example,ipa,kana;}
 public class Markers { public int target;public string attempt,task,solution,reason,topic;public bool? correct; public Memo[] memory; public Vocabulary[] vocabulary; public PointNote[] focus; }
 static class Conversation {
     public const string Code="[[META]]";
@@ -44,6 +44,7 @@ static class Conversation {
         if(c.Social())return guide+"有记录时才在回复末另起一行附上。";
         guide+=PromptBook.Text(d,"课堂 · 判分");
         if(StudyFocus.Request(input))guide+="学生明确要求总结自己不熟的内容。本次优先直接讲解核心概念、常见误区和例子，不算作答。末尾的同一个 JSON 中增加 focus 数组，最多 5 项，每项 name 须从学生原话连续摘录知识点名称，note 用 200 字以内总结该知识点、例子和自检方法。不要推断未提到的不足。";
+        if(WordPlan.Japanese(c.Grade,c.Subject))guide+="仅当学生原话出现明确的日语生词时，在同一 JSON 附 vocabulary 数组，最多两个，每项 word 为原词、kana 为平假名读音、zh 为中文释义、example 为简短日语例句。";
         if(Study.EnglishArea(c.Grade,c.Subject))guide+=PromptBook.Text(d,"英语 · 生词");
         return guide+"回复末另起一行输出一个 JSON，字段用连续原文："+Code+
             (memory?@"{""target"":3,""attempt"":"""",""task"":"""",""memory"":[]}":@"{""target"":3,""attempt"":"""",""task"":""""}");
@@ -103,6 +104,7 @@ static class Conversation {
         bool structured=Counts(c,q,m);
         bool counted=structured||LessonProgress.ExplicitFeedback(c,q,reply);
         StudyFocus.Capture(d,c,q,reply,m?.focus);
+        WordPlan.Capture(d,c,q,m?.vocabulary);
         if(!c.Social()&&Study.EnglishArea(c.Grade,c.Subject)&&m?.vocabulary!=null){
             foreach(var v in m.vocabulary.Take(2)){
                 var word=v?.word?.Trim();

@@ -73,7 +73,7 @@ partial class Study {
     }
     void SwitchTo(string name,bool create){
         if(pending!=null)return;
-        data=Store.Login(data,name,create);cachedWall=null;
+        data=Store.Login(data,name,create);cachedWall=null;bankId=bankFilter="";settingsPage=resourcePage=0;
         current=null;paper=null;verified=null;reported=filter=draft=error=working=paperError=recentTest="";
         live=null;liveScroll=null;liveState=null;instant=false;
         mode=Ai.Modes[0];subject=examSubject=Learning.Subjects(data.Grade)[0];

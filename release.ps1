@@ -6,8 +6,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$version = '1.0.0'
-$tag = "deepseek-study-v$version-beta.4"
+$version = '1.3.0'
+$tag = "deepseek-study-v$version-beta.1"
 $signArgs = @()
 if ($SigningThumbprint) {
     if (!$SignToolPath) { throw 'Specify the Windows SDK signtool.exe path with -SignToolPath' }
@@ -40,7 +40,7 @@ $files = $common + @(
     'Lang.cs','Art.cs','Chat.cs','Check.cs','ControlCenter.cs','Core.cs','Developer.cs','Diagnostics.cs','English.cs',
     'Exams.cs','Lab.cs','Learning.cs','Local.cs','LocalLibrary.cs','Materials.cs','MathBoard.cs',
     'Models.cs','Preferences.cs','PromptBook.cs','ReadAlong.cs','Recall.cs','Revision.cs',
-    'Services.cs','Maintenance.cs','SpeechPackages.cs','LearnerIpa.cs','StudyFocus.cs','ReviewQuestions.cs','StudyDialog.cs','LessonProgress.cs','DailyGoal.cs','CustomExam.cs','ExamSources.cs','Speech.cs','Transfer.cs','Tutor.cs','UI.cs'
+    'Services.cs','Maintenance.cs','SpeechPackages.cs','LearnerIpa.cs','StudyFocus.cs','ReviewQuestions.cs','StudyDialog.cs','LessonProgress.cs','DailyGoal.cs','CustomExam.cs','ExamSources.cs','Speech.cs','Transfer.cs','Tutor.cs','UI.cs','WordStudy.cs','Kana.cs','WordImport.cs','WordView.cs','WordPractice.cs','WordTools.cs','Resources.cs','ResourceView.cs','Bank.cs','ReviewPlan.cs','Worksheet.cs'
 )
 foreach ($file in $files) {
     $destination = Join-Path $source $file
